@@ -1,4 +1,4 @@
-Product code,Bureau of Meteorology station number,Year,Month,Day,Rainfall amount (millimetres),Period over which rainfall was measured (days),Quality
+!Product code,Bureau of Meteorology station number,Year,Month,Day,Rainfall amount (millimetres),Period over which rainfall was measured (days),Quality
 IDCJAC0009,001019,1998,01,01,,,
 IDCJAC0009,001019,1998,01,02,,,
 IDCJAC0009,001019,1998,01,03,,,
