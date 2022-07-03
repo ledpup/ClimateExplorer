@@ -1,6 +1,6 @@
 ﻿namespace ClimateExplorer.Core.DataPreparation
 {
-    public enum BinningRules
+    public enum BinGranularities
     {
         ByYear,
         ByYearAndMonth,
