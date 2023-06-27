@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace ClimateExplorer.Data.Isd;
+namespace ClimateExplorer.Data.IntegratedSurfaceData;
 
 public class StationDistance
 {

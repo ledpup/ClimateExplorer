@@ -1,4 +1,4 @@
-﻿namespace ClimateExplorer.Data.Isd;
+﻿namespace ClimateExplorer.Data.IntegratedSurfaceData;
 
 public class CountryFileProcessor
 {
