@@ -31,13 +31,6 @@
     color: var(--climate-color-muted-text);
 }
 
-.toolbar-checkboxes {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-}
-
 .location-count {
     white-space: nowrap;
     flex-shrink: 0;
@@ -52,7 +45,7 @@
 
 /* These headers are long enough to wrap onto two lines. */
 .anomaly-col,
-.trend-col,
+.trend-score-col,
 .trend-col,
 .recent-observations-col {
     white-space: normal;
@@ -66,7 +59,7 @@
     width: 7em;
 }
 
-::deep .trend-col {
+::deep .trend-score-col {
     width: 6em;
 }
 
