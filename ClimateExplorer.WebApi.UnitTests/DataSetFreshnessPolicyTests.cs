@@ -37,15 +37,15 @@ public sealed class DataSetFreshnessPolicyTests
     }
 
     [TestMethod]
-    public void IsFresh_MonthlyDataYoungerThan28Days_ReturnsTrue()
+    public void IsFresh_MonthlyDataYoungerThan7Days_ReturnsTrue()
     {
-        Assert.IsTrue(policy.IsFresh(CreateState(Now.AddDays(-28).AddTicks(1)), DataResolution.Monthly));
+        Assert.IsTrue(policy.IsFresh(CreateState(Now.AddDays(-7).AddTicks(1)), DataResolution.Monthly));
     }
 
     [TestMethod]
-    public void IsFresh_MonthlyDataExactly28DaysOld_ReturnsFalse()
+    public void IsFresh_MonthlyDataExactly7DaysOld_ReturnsFalse()
     {
-        Assert.IsFalse(policy.IsFresh(CreateState(Now.AddDays(-28)), DataResolution.Monthly));
+        Assert.IsFalse(policy.IsFresh(CreateState(Now.AddDays(-7)), DataResolution.Monthly));
     }
 
     [TestMethod]
@@ -136,8 +136,8 @@ public sealed class DataSetFreshnessPolicyTests
     {
         var recentRecordDate = DateOnly.FromDateTime(Now.UtcDateTime);
 
-        Assert.IsTrue(policy.IsFresh(CreateState(Now.AddDays(-27), recentRecordDate), DataResolution.Monthly, "bom-station"));
-        Assert.IsFalse(policy.IsFresh(CreateState(Now.AddDays(-29), recentRecordDate), DataResolution.Monthly, "bom-station"));
+        Assert.IsTrue(policy.IsFresh(CreateState(Now.AddDays(-6), recentRecordDate), DataResolution.Monthly, "bom-station"));
+        Assert.IsFalse(policy.IsFresh(CreateState(Now.AddDays(-8), recentRecordDate), DataResolution.Monthly, "bom-station"));
     }
 
     [TestMethod]

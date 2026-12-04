@@ -31,6 +31,11 @@
     color: var(--climate-color-muted-text);
 }
 
+/* The drop-downs and checkboxes; hidden on small screens, leaving only the search */
+.desktop-filters {
+    display: contents;
+}
+
 .toolbar-checkboxes {
     display: flex;
     align-items: center;
@@ -52,7 +57,7 @@
 
 /* These headers are long enough to wrap onto two lines. */
 .anomaly-col,
-.trend-col,
+.trend-score-col,
 .trend-col,
 .recent-observations-col {
     white-space: normal;
@@ -66,7 +71,7 @@
     width: 7em;
 }
 
-::deep .trend-col {
+::deep .trend-score-col {
     width: 6em;
 }
 
@@ -126,6 +131,10 @@
 }
 
 @media (max-width: 767px) {
+    .desktop-filters {
+        display: none;
+    }
+
     ::deep .country-col,
     ::deep .country-cell,
     ::deep .anomaly-col,
