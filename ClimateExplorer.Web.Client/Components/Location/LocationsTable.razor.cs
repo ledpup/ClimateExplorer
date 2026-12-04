@@ -11,13 +11,15 @@ using ClimateExplorer.Web.Client.Units;
 using ClimateExplorer.Web.UiLogic;
 using ClimateExplorer.WebApiClient.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using static ClimateExplorer.Core.Enums;
 
 /// <summary>
 /// The table of all locations, with its filters, sorting and paging, and the side panels its links open. The country
 /// and trend score filters are bindable, so a page can keep them in its URL. With <see cref="ShowFilters"/> off, the
 /// table header (filters and count) is hidden and the "Has ..." checkboxes start unticked, so only
-/// <see cref="Country"/> and <see cref="TrendScore"/> filter the list.
+/// <see cref="Country"/> and <see cref="TrendScore"/> filter the list. On small screens the trend score drop-down
+/// and the "Has anomaly" and "Has trend" checkboxes are hidden, and those checkboxes are unticked.
 /// </summary>
 public partial class LocationsTable
 {
@@ -95,6 +97,9 @@ public partial class LocationsTable
 
     [Inject]
     private ILogger<LocationsTable>? Logger { get; set; }
+
+    [Inject]
+    private IJSRuntime? JsRuntime { get; set; }
 
     // Formatting only: sorting stays on the metric values, and every conversion is increasing, so the
     // order is the same in every unit system.
@@ -256,6 +261,27 @@ public partial class LocationsTable
 
         UpdateFilteredCount();
         log.LogInformation("Done");
+    }
+
+    // The CSS hides the "Has anomaly" and "Has trend" checkboxes on small screens, where they can't be unticked, so
+    // they don't filter there. JS can't run during prerender, so this waits for the first interactive render.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !ShowFilters || JsRuntime is null)
+        {
+            return;
+        }
+
+        await using var module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", "./Components/Location/LocationsTable.razor.js");
+
+        if (await module.InvokeAsync<bool>("isSmallScreen"))
+        {
+            requireAnomaly = false;
+            requireTrend = false;
+            currentPage = 1;
+            UpdateFilteredCount();
+            StateHasChanged();
+        }
     }
 
     // Runs after OnInitializedAsync has loaded the locations, so the country can be checked against them
