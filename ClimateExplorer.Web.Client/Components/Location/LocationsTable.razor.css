@@ -31,6 +31,18 @@
     color: var(--climate-color-muted-text);
 }
 
+/* The drop-downs and checkboxes; hidden on small screens, leaving only the search */
+.desktop-filters {
+    display: contents;
+}
+
+.toolbar-checkboxes {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+
 .location-count {
     white-space: nowrap;
     flex-shrink: 0;
@@ -119,6 +131,10 @@
 }
 
 @media (max-width: 767px) {
+    .desktop-filters {
+        display: none;
+    }
+
     ::deep .country-col,
     ::deep .country-cell,
     ::deep .anomaly-col,

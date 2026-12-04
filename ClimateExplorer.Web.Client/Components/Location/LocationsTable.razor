@@ -24,6 +24,40 @@ else
                                value="@(nameFilter ?? string.Empty)"
                                @oninput="@(e => OnNameFilterChanged(e.Value?.ToString()))" />
                     </div>
+                    <div class="desktop-filters">
+                        <Tooltip Text="Filter locations by country">
+                            <Select TValue="string"
+                                    Value="@(countryFilter ?? string.Empty)"
+                                    ValueChanged="@OnCountryFilterChanged"
+                                    aria-label="Country">
+                                <SelectItem Value="@string.Empty">All countries</SelectItem>
+                                @foreach (var country in availableCountries)
+                                {
+                                    <SelectItem Value="@country">@(country.Length > 20 ? country[..20] + "…" : country)</SelectItem>
+                                }
+                            </Select>
+                        </Tooltip>
+                        <Tooltip Text="Filter locations by trend score, a measure of how fast a location has warmed since 1961 relative to all other locations.<br>The score splits the range of warming rates since 1961 into 10 steps of equal width, from 0 (slowest) to 9 (fastest)." Multiline="true">
+                            <Select TValue="string"
+                                    Value="@(trendScoreFilter ?? string.Empty)"
+                                    ValueChanged="@OnTrendScoreFilterChanged"
+                                    aria-label="Trend score">
+                                <SelectItem Value="@string.Empty">Any trend score</SelectItem>
+                                @for (var i = 9; i >= 0; i--)
+                                {
+                                    var score = i;
+                                    <SelectItem Value="@score.ToString()">@score</SelectItem>
+                                }
+                                <SelectItem Value="@TrendScoreFilterNegative">Negative (&lt; 0)</SelectItem>
+                                <SelectItem Value="@TrendScoreFilterNullScore">No trend score</SelectItem>
+                            </Select>
+                        </Tooltip>
+                        <div class="toolbar-checkboxes">
+                            <Checkbox Text="Has anomaly" Value="@requireAnomaly" ValueChanged="@OnRequireAnomalyChanged" />
+                            <Checkbox Text="Has trend score" Value="@requireTrendScore" ValueChanged="@OnRequireTrendScoreChanged" />
+                            <Checkbox Text="Has trend" Value="@requireTrend" ValueChanged="@OnRequireTrendChanged" />
+                        </div>
+                    </div>
                 </div>
                 <span class="location-count">@filteredCount location@(filteredCount == 1 ? string.Empty : "s")</span>
             </div>

@@ -14,9 +14,10 @@ using Microsoft.AspNetCore.Components;
 using static ClimateExplorer.Core.Enums;
 
 /// <summary>
-/// The table of all locations, with its name search, sorting and paging, and the side panels its links open. The
-/// search covers every location, including those with no trend or trend score. A parent can restrict the list to
-/// one <see cref="TrendScore"/>, as the trend score panel does, with <see cref="ShowFilters"/> off to hide the search.
+/// The table of all locations, with its filters, sorting and paging, and the side panels its links open. The country
+/// and trend score filters are bindable, so a page can keep them in its URL. With <see cref="ShowFilters"/> off, the
+/// table header (filters and count) is hidden and the "Has ..." checkboxes start unticked, so only
+/// <see cref="Country"/> and <see cref="TrendScore"/> filter the list.
 /// </summary>
 public partial class LocationsTable
 {
@@ -35,11 +36,16 @@ public partial class LocationsTable
     private Dictionary<Guid, List<DataType>> locationDataTypes = new();
     private Dictionary<Guid, List<string>> locationDataSources = new();
     private Dictionary<Guid, LocationTrendField> locationTrends = new();
+    private string? countryFilter;
     private string? trendScoreFilter;
+    private bool requireAnomaly = true;
+    private bool requireTrendScore = true;
+    private bool requireTrend = true;
     private string sortColumn = "name";
     private bool sortAscending = true;
     private int currentPage = 1;
     private int pageSize = 25;
+    private List<string> availableCountries = [];
     private int filteredCount;
     private int totalPages = 1;
     private SidePanel? climateRecordsSidePanel;
@@ -48,14 +54,25 @@ public partial class LocationsTable
     private Location? selectedLocation;
     private string? nameFilter;
 
-    // The parameter value last applied, so the filter is only reset when the parent changes it
+    // The parameter values last applied, so a re-render of the parent doesn't reset a filter changed here
+    private string? appliedCountry;
     private string? appliedTrendScore;
 
     /// <summary>
-    /// Shows the table header: the name search and the location count.
+    /// Shows the table header: the filters and the location count. When it's hidden, the "Has ..." checkboxes start
+    /// unticked.
     /// </summary>
     [Parameter]
     public bool ShowFilters { get; set; } = true;
+
+    /// <summary>
+    /// The country filter. A country with no locations is ignored.
+    /// </summary>
+    [Parameter]
+    public string? Country { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> CountryChanged { get; set; }
 
     /// <summary>
     /// The trend score filter: a score from 0 to 9, <see cref="TrendScoreFilterNegative"/> or
@@ -63,6 +80,9 @@ public partial class LocationsTable
     /// </summary>
     [Parameter]
     public string? TrendScore { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> TrendScoreChanged { get; set; }
 
     /// <summary>
     /// Raised when a location's name link is clicked. The browser still follows the link.
@@ -91,6 +111,11 @@ public partial class LocationsTable
         {
             var query = allLocations.AsEnumerable();
 
+            if (!string.IsNullOrEmpty(countryFilter))
+            {
+                query = query.Where(l => (l.Country ?? l.CountryCode) == countryFilter);
+            }
+
             if (!string.IsNullOrEmpty(trendScoreFilter))
             {
                 query = trendScoreFilter switch
@@ -100,6 +125,21 @@ public partial class LocationsTable
                     _ when int.TryParse(trendScoreFilter, out var score) => query.Where(l => l.TrendScore == score),
                     _ => query,
                 };
+            }
+
+            if (requireAnomaly)
+            {
+                query = query.Where(l => l.WarmingAnomaly.HasValue);
+            }
+
+            if (requireTrendScore)
+            {
+                query = query.Where(l => l.TrendScore.HasValue);
+            }
+
+            if (requireTrend)
+            {
+                query = query.Where(l => locationTrends.ContainsKey(l.Id));
             }
 
             if (!string.IsNullOrEmpty(nameFilter))
@@ -154,6 +194,14 @@ public partial class LocationsTable
         var log = new LogAugmenter(Logger!, nameof(OnInitializedAsync));
         log.LogInformation("Starting");
 
+        // Hidden checkboxes can't be unticked, so they don't filter
+        if (!ShowFilters)
+        {
+            requireAnomaly = false;
+            requireTrendScore = false;
+            requireTrend = false;
+        }
+
         allLocations = [.. (await DataService!.GetLocations())!];
         dataSetDefinitions = [.. await DataService!.GetDataSetDefinitions()];
 
@@ -201,16 +249,36 @@ public partial class LocationsTable
             }
         }
 
+        availableCountries = [.. allLocations
+            .Select(l => l.Country ?? l.CountryCode)
+            .Distinct()
+            .Order()];
+
         UpdateFilteredCount();
         log.LogInformation("Done");
     }
 
+    // Runs after OnInitializedAsync has loaded the locations, so the country can be checked against them
     protected override void OnParametersSet()
     {
+        var changed = false;
+
+        if (Country != appliedCountry)
+        {
+            appliedCountry = Country;
+            countryFilter = !string.IsNullOrEmpty(Country) && availableCountries.Contains(Country) ? Country : null;
+            changed = true;
+        }
+
         if (TrendScore != appliedTrendScore)
         {
             appliedTrendScore = TrendScore;
-            trendScoreFilter = !string.IsNullOrEmpty(TrendScore) && IsValidTrendScoreFilter(TrendScore) ? TrendScore : null;
+            SetTrendScoreFilter(!string.IsNullOrEmpty(TrendScore) && IsValidTrendScoreFilter(TrendScore) ? TrendScore : null);
+            changed = true;
+        }
+
+        if (changed)
+        {
             currentPage = 1;
             UpdateFilteredCount();
         }
@@ -243,10 +311,79 @@ public partial class LocationsTable
         value is TrendScoreFilterNullScore or TrendScoreFilterNegative
         || (int.TryParse(value, out var score) && score is >= 0 and <= 9);
 
+    private void SetTrendScoreFilter(string? value)
+    {
+        trendScoreFilter = value;
+
+        // "No trend score" and "Has trend score" can't both hold, so picking the former clears the latter.
+        if (trendScoreFilter == TrendScoreFilterNullScore)
+        {
+            requireTrendScore = false;
+        }
+    }
+
     private void UpdateFilteredCount()
     {
         filteredCount = FilteredAndSortedLocations.Count();
         totalPages = filteredCount > 0 ? (int)Math.Ceiling((double)filteredCount / pageSize) : 1;
+    }
+
+    private async Task OnCountryFilterChanged(string value)
+    {
+        countryFilter = string.IsNullOrEmpty(value) ? null : value;
+        currentPage = 1;
+        UpdateFilteredCount();
+        await RaiseCountryChangedAsync();
+    }
+
+    private async Task OnTrendScoreFilterChanged(string value)
+    {
+        SetTrendScoreFilter(string.IsNullOrEmpty(value) ? null : value);
+        currentPage = 1;
+        UpdateFilteredCount();
+        await RaiseTrendScoreChangedAsync();
+    }
+
+    private Task RaiseCountryChangedAsync()
+    {
+        appliedCountry = countryFilter;
+        return CountryChanged.InvokeAsync(countryFilter);
+    }
+
+    private Task RaiseTrendScoreChangedAsync()
+    {
+        appliedTrendScore = trendScoreFilter;
+        return TrendScoreChanged.InvokeAsync(trendScoreFilter);
+    }
+
+    private void OnRequireAnomalyChanged(bool value)
+    {
+        requireAnomaly = value;
+        currentPage = 1;
+        UpdateFilteredCount();
+    }
+
+    private async Task OnRequireTrendScoreChanged(bool value)
+    {
+        requireTrendScore = value;
+        currentPage = 1;
+
+        if (requireTrendScore && trendScoreFilter == TrendScoreFilterNullScore)
+        {
+            trendScoreFilter = null;
+            UpdateFilteredCount();
+            await RaiseTrendScoreChangedAsync();
+            return;
+        }
+
+        UpdateFilteredCount();
+    }
+
+    private void OnRequireTrendChanged(bool value)
+    {
+        requireTrend = value;
+        currentPage = 1;
+        UpdateFilteredCount();
     }
 
     private void OnNameFilterChanged(string? text)

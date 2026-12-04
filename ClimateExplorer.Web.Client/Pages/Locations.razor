@@ -10,5 +10,8 @@
 </HeadContent>
 
 <div class="locations-container">
-    <LocationsTable />
+    <LocationsTable @bind-Country="country"
+                    @bind-Country:after="UpdateQueryString"
+                    @bind-TrendScore="trendScore"
+                    @bind-TrendScore:after="UpdateQueryString" />
 </div>
