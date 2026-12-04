@@ -31,8 +31,9 @@
     color: var(--climate-color-muted-text);
 }
 
-/* The drop-downs and checkboxes; hidden on small screens, leaving only the search */
-.desktop-filters {
+/* The filters hidden on small screens: the trend score drop-down and the "Has anomaly" and "Has trend"
+   checkboxes. The breakpoint matches LocationsTable.razor.js, which unticks the checkboxes there. */
+.desktop-filter {
     display: contents;
 }
 
@@ -131,7 +132,7 @@
 }
 
 @media (max-width: 767px) {
-    .desktop-filters {
+    .desktop-filter {
         display: none;
     }
 
