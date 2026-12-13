@@ -44,6 +44,8 @@
         text-decoration: underline;
     }
 
+    /* Block, not flex: text-overflow has no effect on a flex container, so a long name (Trangie Research Station AWS)
+       would be clipped on a phone without its ellipsis. */
     .collapsible-title-full,
     .collapsible-title-compact,
     .collapsible-title-minimal {
@@ -55,9 +57,8 @@
     }
 
 .collapsible-title-full {
-    display: inline-flex;
-    align-items: center;
-    min-height: 48px;
+    display: block;
+    line-height: 48px;
 }
 
 @media (max-width: 1024px) {
@@ -66,8 +67,7 @@
     }
 
     .collapsible-title-compact {
-        display: inline-flex;
-        align-items: center;
+        display: block;
     }
 }
 
@@ -77,8 +77,7 @@
     }
 
     .collapsible-title-minimal {
-        display: inline-flex;
-        align-items: center;
+        display: block;
     }
 }
 
@@ -100,7 +99,7 @@
     }
 
         .collapsible-panel.collapsible-small .collapsible-title-full {
-            min-height: 0;
+            line-height: normal;
         }
 
 .collapsible-with-background {
@@ -117,6 +116,9 @@
     display: flex;
     align-items: center;
     flex: 1 1 auto;
+    /* Let the title shrink to the header's width so it ends in an ellipsis rather than running off the screen */
+    min-width: 0;
+    max-width: 100%;
 }
 
     .collapser.content-shown {
