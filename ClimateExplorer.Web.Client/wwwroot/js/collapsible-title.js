@@ -1,0 +1,112 @@
+// Shows the longest of a Collapsible's three titles (full, compact, minimal) that fits on its header's line, by
+// setting data-title-fit on .collapsible-title; Collapsible.razor.css shows the title it names. CSS can't tell
+// whether text fits, so without this the title would follow the screen width alone: a phone would show the bare
+// name ("Canberra") however short it is. Until this runs (and wherever it can't), the stylesheet's breakpoints
+// choose the title.
+//
+// Loaded once from App.razor and run on the whole document, like tooltip.js, so it works during prerender and
+// needs no per-component interop. It refits a title when its header changes width, when the title's text
+// changes (a new location), and once web fonts have loaded.
+
+const variants = ["full", "compact", "minimal"];
+
+// What each title was last fitted to: its header's width and text. A refit that changes neither is skipped,
+// which also stops the header's own resizing (from a refit) from starting another.
+const fittedTo = new WeakMap();
+
+const resizeObserver = new ResizeObserver(entries => {
+    for (const entry of entries) {
+        const title = entry.target.querySelector(".collapsible-title");
+
+        if (title) {
+            fit(title);
+        }
+    }
+});
+
+const observedHeaders = new WeakSet();
+
+let scanQueued = false;
+
+function fit(title, force = false) {
+    const header = title.closest(".collapsible-header");
+
+    if (!header || !title.isConnected) {
+        return;
+    }
+
+    const spans = variants.map(x => title.querySelector(`:scope > .collapsible-title-${x}`));
+
+    if (spans.some(x => !x)) {
+        return;
+    }
+
+    // A Collapsible given only a Title shows the same text whatever the width: nothing to choose
+    if (spans.every(x => x.textContent === spans[0].textContent)) {
+        title.removeAttribute("data-title-fit");
+        return;
+    }
+
+    // Not laid out (a hidden tab or side panel): fit it when its header gets a width
+    if (header.clientWidth === 0) {
+        return;
+    }
+
+    const signature = `${header.clientWidth}|${header.textContent}`;
+
+    if (!force && fittedTo.get(title) === signature) {
+        return;
+    }
+
+    // Try the longest first. Each try lays the header out again, so a title that only fits once the header's
+    // other content (the Change location button) wraps onto the next line counts as fitting, as it would have
+    // under the breakpoints.
+    let chosen = "minimal";
+
+    for (const [i, variant] of variants.entries()) {
+        title.setAttribute("data-title-fit", variant);
+
+        if (spans[i].scrollWidth <= spans[i].clientWidth) {
+            chosen = variant;
+            break;
+        }
+    }
+
+    title.setAttribute("data-title-fit", chosen);
+    fittedTo.set(title, `${header.clientWidth}|${header.textContent}`);
+}
+
+function scan() {
+    scanQueued = false;
+
+    for (const title of document.querySelectorAll(".collapsible-title")) {
+        const header = title.closest(".collapsible-header");
+
+        if (header && !observedHeaders.has(header)) {
+            observedHeaders.add(header);
+            resizeObserver.observe(header);
+        }
+
+        fit(title);
+    }
+}
+
+// Blazor replaces the prerendered markup when it starts, and writes a new location's titles into the same spans:
+// either way the document changes, and the next frame refits whatever title moved on. Unchanged titles are skipped.
+function queueScan() {
+    if (!scanQueued) {
+        scanQueued = true;
+        requestAnimationFrame(scan);
+    }
+}
+
+new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+// Text measured in a fallback font can fit where the web font doesn't, or the other way round
+document.fonts.ready.then(() => {
+    for (const title of document.querySelectorAll(".collapsible-title")) {
+        fit(title, true);
+    }
+});
+
+queueScan();

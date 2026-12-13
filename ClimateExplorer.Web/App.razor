@@ -551,6 +551,10 @@
          interactivity starts. Modules are deferred. -->
     <script type="module" src="@Assets["js/tooltip.js"]"></script>
 
+    <!-- Picks the longest of each Collapsible's titles that fits its header. Global, like tooltip.js, so the title
+         fits before interactivity starts. -->
+    <script type="module" src="@Assets["js/collapsible-title.js"]"></script>
+
     <Routes @rendermode="@InteractiveAuto" />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
