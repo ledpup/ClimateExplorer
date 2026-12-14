@@ -16,6 +16,27 @@ public class LocationTitleTests
     }
 
     [TestMethod]
+    [DataRow("Surat", "Surat", "Surat, Australia")]
+    [DataRow("Surat", "SURAT", "SURAT, Australia")]
+    [DataRow("Dubai", "Dubai Intl", "Dubai Intl, Australia")]
+    [DataRow("Waukegan", "Chicago Waukegan Rgnl AP", "Chicago Waukegan Rgnl AP, Australia")]
+    [DataRow("San-Pedro", "San-Pedro AP", "San-Pedro AP, Australia")]
+    public void FullTitle_StationNameHoldsName_LeavesBracketsOut(string name, string stationName, string expected)
+    {
+        var location = CreateLocation(name, stationName);
+
+        Assert.AreEqual(expected, location.FullTitle);
+    }
+
+    [TestMethod]
+    public void FullTitle_StationNameHoldsNameOnlyAsPartOfAWord_KeepsBrackets()
+    {
+        var location = CreateLocation("Sale", "Salem");
+
+        Assert.AreEqual("Salem (Sale), Australia", location.FullTitle);
+    }
+
+    [TestMethod]
     public void FullTitle_WithoutStationName_IsNameAndCountry()
     {
         var location = CreateLocation("Laverton", null);
@@ -35,9 +56,9 @@ public class LocationTitleTests
     [TestMethod]
     public void DisplayTitle_WithShortStationName_UsesCountryName()
     {
-        var location = CreateLocation("Ayr", "Ayr Dpi");
+        var location = CreateLocation("Ayr", "Home Hill");
 
-        Assert.AreEqual("Ayr Dpi (Ayr), Australia", location.DisplayTitle);
+        Assert.AreEqual("Home Hill (Ayr), Australia", location.DisplayTitle);
     }
 
     [TestMethod]

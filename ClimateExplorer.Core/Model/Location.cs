@@ -70,12 +70,16 @@ public class Location : GeographicalEntity
 
     /// <summary>
     /// The station, followed by the city it was named after in brackets when there is one: "Avalon Airport (Geelong)".
+    /// The station alone when its name already holds the city's as a whole word ("Surat", "Dubai Intl"), rather than
+    /// repeat it in brackets.
     /// </summary>
     [JsonIgnore]
     public string DisplayNameWithCity =>
         string.IsNullOrWhiteSpace(StationName)
             ? Name
-            : $"{StationName} ({Name})";
+            : ContainsWord(StationName, Name)
+                ? StationName
+                : $"{StationName} ({Name})";
 
     [JsonIgnore]
     public string FullTitle =>
@@ -256,6 +260,10 @@ public class Location : GeographicalEntity
         var countries = await Model.Country.GetCountries(@"MetaData\countries.txt");
         locations.ForEach(x => x.Country = countries[x.CountryCode!].Name);
     }
+
+    // Whole words only, so a station whose name merely starts with the same letters ("Salem" for Sale) keeps the city
+    private static bool ContainsWord(string text, string word) =>
+        Regex.IsMatch(text, $@"(?<!\w){Regex.Escape(word)}(?!\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 }
 
 [System.Diagnostics.CodeAnalysis.SuppressMessage("StyleCop.CSharp.MaintainabilityRules", "SA1402:File may only contain a single type", Justification = "Not important")]

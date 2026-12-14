@@ -29,6 +29,7 @@ public static class AutocompleteFilter
         }
 
         // Each group only needs max items: the prefix matches alone may fill the result
+        var bracketed = "(" + trimmed;
         var prefixMatches = new List<TItem>();
         var otherMatches = new List<TItem>();
         var matchCount = 0;
@@ -44,7 +45,7 @@ public static class AutocompleteFilter
 
             matchCount++;
 
-            var isPrefix = index == 0 || itemText.Contains("(" + trimmed, StringComparison.OrdinalIgnoreCase);
+            var isPrefix = index == 0 || itemText.Contains(bracketed, StringComparison.OrdinalIgnoreCase);
             var group = isPrefix ? prefixMatches : otherMatches;
             if (group.Count < max)
             {

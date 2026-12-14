@@ -499,6 +499,9 @@ longest title that fits), Geelong's dashboard heading read "Geelong, AU", which 
 - New `GeographicalEntity.DisplayName`: the name for a region; for a location, `StationName` when there is one, else
   `Name`. Not serialized. `NameWithStation` is replaced by `Location.DisplayNameWithCity` ("Avalon Airport
   (Geelong)").
+- **No repeated city.** When the station's name already holds the city's as a whole word, the bracket is left
+  out: "Surat", not "Surat (Surat)", and "Dubai Intl", not "Dubai Intl (Dubai)". That's 408 of the 767 city
+  locations (283 with the same name, 125 more that contain it). Whole words only, so "Salem (Sale)" would keep it.
 
   | Title | Geelong before | Geelong now |
   |---|---|---|
