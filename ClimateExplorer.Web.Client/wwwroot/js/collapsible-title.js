@@ -5,16 +5,16 @@
 // choose the title.
 //
 // Loaded once from App.razor and run on the whole document, like tooltip.js, so it works during prerender and
-// needs no per-component interop. It refits a title when its header changes size, when the text it shows changes
-// size (its font settling while the page loads), when the title's text changes (a new location), and once web
-// fonts and stylesheets have loaded.
+// needs no per-component interop. It refits a title when its header changes size, when the title it shows changes
+// size (the room beside it changing), when the title's text changes (a new location), and once web fonts and
+// stylesheets have loaded.
 
 const variants = ["full", "compact", "minimal"];
 
 // What each title was last fitted to: its header's width and text. A document change that alters neither skips
 // the refit, so the page's other updates don't lay every title out again. A change in size always refits: the
-// text can grow or shrink while the header's width and text stay the same, as when Chrome on Android adjusts
-// font sizes while the page loads.
+// title's room can change while the header's width and text stay the same, as when the deferred Font Awesome
+// stylesheet gives the chevron beside it its width.
 const fittedTo = new WeakMap();
 
 // Watches each header and its three title spans. A refit that picks the same title leaves every size as it was,
@@ -48,14 +48,25 @@ function observe(element) {
 
 let scanQueued = false;
 
-// Whether a title's text fits its span. scrollWidth and clientWidth are rounded to whole pixels, so text a fraction
-// of a pixel too wide would pass as fitting and still be drawn with an ellipsis. The text's own box (a Range around
-// it, which clipping doesn't shorten) and the span's are measured to the fraction.
+// Whether a title's text fits its span: whether the span is as wide as it would be with no limit on its width. Both
+// widths come from layout, rounded the same way. The text's own width (a Range around it) can't be used: on a phone
+// with a fractional pixel ratio (Chrome on Android at 2.8125) it can come out a few thousandths of a pixel wider
+// than a span that holds it without an ellipsis, so a title that fits was rejected. scrollWidth and clientWidth
+// can't either: they're rounded to whole pixels, so text a fraction of a pixel too wide would pass and be drawn
+// with an ellipsis.
 function fits(span) {
-    const range = document.createRange();
-    range.selectNodeContents(span);
+    const width = span.getBoundingClientRect().width;
+    const style = span.style.cssText;
 
-    return range.getBoundingClientRect().width <= span.getBoundingClientRect().width;
+    span.style.flex = "none";
+    span.style.maxWidth = "none";
+    span.style.width = "max-content";
+
+    const unlimited = span.getBoundingClientRect().width;
+
+    span.style.cssText = style;
+
+    return unlimited <= width;
 }
 
 function fit(title, force = false) {
