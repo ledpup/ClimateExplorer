@@ -5,16 +5,16 @@
 // choose the title.
 //
 // Loaded once from App.razor and run on the whole document, like tooltip.js, so it works during prerender and
-// needs no per-component interop. It refits a title when its header changes size, when the text it shows changes
-// size (its font settling while the page loads), when the title's text changes (a new location), and once web
-// fonts and stylesheets have loaded.
+// needs no per-component interop. It refits a title when its header changes size, when the title it shows changes
+// size (the room beside it changing), when the title's text changes (a new location), and once web fonts and
+// stylesheets have loaded.
 
 const variants = ["full", "compact", "minimal"];
 
 // What each title was last fitted to: its header's width and text. A document change that alters neither skips
 // the refit, so the page's other updates don't lay every title out again. A change in size always refits: the
-// text can grow or shrink while the header's width and text stay the same, as when Chrome on Android adjusts
-// font sizes while the page loads.
+// title's room can change while the header's width and text stay the same, as when the deferred Font Awesome
+// stylesheet gives the chevron beside it its width.
 const fittedTo = new WeakMap();
 
 // Watches each header and its three title spans. A refit that picks the same title leaves every size as it was,
