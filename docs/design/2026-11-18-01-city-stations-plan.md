@@ -2,7 +2,8 @@
 
 - **Date:** 2026-11-18
 - **Status:** Implemented 2026-11-18; see the addenda. `Data.Ghcnm` was run once with the city rule. The recency
-  change (second addendum) hasn't been run yet.
+  change (second addendum) hasn't been run yet. The display order of the names was reversed on 2026-12-14 (last
+  addendum): the station leads, the city follows in brackets.
 - **Author:** Patrick (with Claude)
 - **Scope:** `ClimateExplorer.Data.Ghcnm` (station selection, location names, GeoNames extract),
   `ClimateExplorer.Core` (new `CityStationSelector`; `Location.StationName` and titles), `ClimateExplorer.WebApi`
@@ -483,3 +484,34 @@ wrong.)
 - Some point to the wrong place for most people: `wellington` goes to a US station before Wellington NZ, and
   `hamilton` and `kingston` go to US stations before the Canadian cities.
 - The map and GUID links reach all of them. Possible follow-up.
+
+## Addendum — station first in the names shown (2026-12-14)
+
+The titles now lead with the station and put the city in brackets: **"Avalon Airport (Geelong), Australia"**,
+reversing "Showing the station" under Decisions. Once phones showed the compact title (PR #812, which picks the
+longest title that fits), Geelong's dashboard heading read "Geelong, AU", which names no station at all.
+
+- **Why:** every other location (about 4,700) is named after its station, as weather services name observations. A
+  city-named heading was the odd one out, and it hid where the data comes from: Avalon Airport is more than 15 km
+  from central Geelong.
+- **Display only.** `Location.Name` stays the city, so URLs (`/location/geelong`), saved links and the data files
+  don't change, and the importer wasn't re-run.
+- New `GeographicalEntity.DisplayName`: the name for a region; for a location, `StationName` when there is one, else
+  `Name`. Not serialized. `NameWithStation` is replaced by `Location.DisplayNameWithCity` ("Avalon Airport
+  (Geelong)").
+
+  | Title | Geelong before | Geelong now |
+  |---|---|---|
+  | `FullTitle` | Geelong (Avalon Airport), Australia | Avalon Airport (Geelong), Australia |
+  | `DisplayTitle` | Geelong (Avalon Airport), AU | Avalon Airport (Geelong), AU |
+  | `CodeTitle` | Geelong, AU | Avalon Airport, AU |
+  | Minimal heading (`DisplayName`) | Geelong | Avalon Airport |
+
+- The rest of the web client shows `DisplayName` wherever it showed `Name`: the dashboard's info panels and
+  tooltips, side panel titles, climate stripes, chart series labels, the Locations table (and its sort), the
+  nearby-locations buttons, and download file names. Notifications built from a dataset's `GeographicalEntity`
+  still show the city: the API sends it as a plain `GeographicalEntity`, without `StationName`.
+- **Search:** still a "contains" on `FullTitle`, so "Geelong" and "Avalon" both find it. A match at the start of a
+  bracketed name now ranks with the prefix matches, so "Geel" still puts Avalon Airport (Geelong) near the top.
+- **Trade-off accepted:** GHCN station names are cut at 30 characters and abbreviated, and the city name had hidden
+  some of them; a few headings now read like "Guthrie Muni AP".

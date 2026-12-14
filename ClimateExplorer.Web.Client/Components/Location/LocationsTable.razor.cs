@@ -170,8 +170,8 @@ public partial class LocationsTable
                     ? query.OrderBy(l => l.RecordHigh?.Value ?? double.MinValue)
                     : query.OrderByDescending(l => l.RecordHigh?.Value ?? double.MinValue),
                 _ => sortAscending
-                    ? query.OrderBy(l => l.Name)
-                    : query.OrderByDescending(l => l.Name),
+                    ? query.OrderBy(l => l.DisplayName)
+                    : query.OrderByDescending(l => l.DisplayName),
             };
         }
     }

@@ -111,7 +111,7 @@ public partial class LocationDashboard
                 return null;
             }
 
-            var tooltip = $"<p>{TemperatureMeanLabel}</p><p>{Location?.Name}: <b>{TemperatureMeanAsString}</b></p><p>This is the average of its yearly "
+            var tooltip = $"<p>{TemperatureMeanLabel}</p><p>{Location?.DisplayName}: <b>{TemperatureMeanAsString}</b></p><p>This is the average of its yearly "
                 + $"{(TemperatureDataType == DataType.TempMax ? "maximum" : "mean")} temperatures for {records[0].Year}–{records[^1].Year}.</p>";
 
             return TemperatureDataType == DataType.TempMax
@@ -126,7 +126,7 @@ public partial class LocationDashboard
     {
         get
         {
-            var tooltip = TemperatureMeanTooltip + (Location is null ? null : AbbreviationTooltip.Build(Location.NameWithStation));
+            var tooltip = TemperatureMeanTooltip + (Location is null ? null : AbbreviationTooltip.Build(Location.DisplayNameWithCity));
             return tooltip.Length == 0 ? null : tooltip;
         }
     }
@@ -173,13 +173,13 @@ public partial class LocationDashboard
                 ? $"{CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(recordHigh.Month!.Value)} {recordHigh.Year}"
                 : DateLabels.ShortDayMonthYear(new DateOnly(recordHigh.Year, recordHigh.Month!.Value, recordHigh.Day.Value));
 
-            return $"<p>{OverviewLocation.Name} record high of {Units.Format(value)} set {recordHighDate}.</p><p>Click for more records.</p>";
+            return $"<p>{OverviewLocation.DisplayName} record high of {Units.Format(value)} set {recordHighDate}.</p><p>Click for more records.</p>";
         }
     }
 
     private string DataSourcesButtonLabel => Location is null
         ? "View data sources"
-        : $"View data sources for {Location.Name}";
+        : $"View data sources for {Location.DisplayName}";
 
     public void ChangeLocationClicked(EventArgs args)
     {

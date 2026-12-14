@@ -286,7 +286,7 @@ public static class ChartSeriesListSerializer
                 DataSetDefinition = dsd,
                 MeasurementDefinition = md,
                 LocationId = geographicalEntity!.Id,
-                LocationName = geographicalEntity.Name,
+                LocationName = geographicalEntity.DisplayName,
                 Hemisphere = (geographicalEntity as Location)?.Coordinates.Latitude is { } latitude ? MeteorologicalSeasonCalculator.GetHemisphere(latitude) : null,
             };
     }

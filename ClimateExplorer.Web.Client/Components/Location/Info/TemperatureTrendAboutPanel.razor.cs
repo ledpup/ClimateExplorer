@@ -87,7 +87,7 @@ public partial class TemperatureTrendAboutPanel
 
         var windowLabel = TrendWindowLabel.Get(window.Window);
         var fileStream = Exporter.ExportTrendData(Logger, Location, DataTypeLabel, windowLabel, window.Points, NavManager.Uri, Unit);
-        var fileName = $"{Location.Name}-{DataTypeLabel}-{windowLabel}-trend-data.csv";
+        var fileName = $"{Location.DisplayName}-{DataTypeLabel}-{windowLabel}-trend-data.csv";
 
         using var streamRef = new DotNetStreamReference(stream: fileStream);
         await JsRuntime.InvokeVoidAsync("downloadFileFromStream", fileName, streamRef);

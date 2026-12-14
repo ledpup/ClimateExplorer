@@ -41,7 +41,9 @@ public class Location : GeographicalEntity
 
     /// <summary>
     /// The weather station, when the location is named after the city it serves rather than the station (the GHCNm
-    /// importer's city rule): "Avalon Airport" for Geelong. Null when the location's name is the station's.
+    /// importer's city rule): "Avalon Airport" for Geelong. Null when the location's name is the station's. The
+    /// titles lead with it (see <see cref="DisplayName"/>); <see cref="GeographicalEntity.Name"/> stays the city, the
+    /// key for the location's URL.
     /// </summary>
     public string? StationName { get; set; }
 
@@ -56,24 +58,36 @@ public class Location : GeographicalEntity
     [JsonIgnore]
     public TrendSummary? Since1961TemperatureTrend => TemperatureTrends?.FirstOrDefault(x => x.Window == TrendWindow.Since1961);
 
-    /// <summary>The name, followed by the station in brackets when there is one: "Geelong (Avalon Airport)".</summary>
+    /// <summary>
+    /// The station, as every other location is named after its station: "Avalon Airport" for Geelong. The name when the
+    /// location has no separate station name.
+    /// </summary>
     [JsonIgnore]
-    public string NameWithStation =>
+    public override string DisplayName =>
         string.IsNullOrWhiteSpace(StationName)
             ? Name
-            : $"{Name} ({StationName})";
+            : StationName;
+
+    /// <summary>
+    /// The station, followed by the city it was named after in brackets when there is one: "Avalon Airport (Geelong)".
+    /// </summary>
+    [JsonIgnore]
+    public string DisplayNameWithCity =>
+        string.IsNullOrWhiteSpace(StationName)
+            ? Name
+            : $"{StationName} ({Name})";
 
     [JsonIgnore]
     public string FullTitle =>
         string.IsNullOrWhiteSpace(Country)
-            ? NameWithStation
-            : $"{NameWithStation}, {Country}";
+            ? DisplayNameWithCity
+            : $"{DisplayNameWithCity}, {Country}";
 
     [JsonIgnore]
     public string CodeTitle =>
         string.IsNullOrWhiteSpace(CountryCode)
-            ? Name
-            : $"{Name}, {CountryCode}";
+            ? DisplayName
+            : $"{DisplayName}, {CountryCode}";
 
     [JsonIgnore]
     public string DisplayTitle
@@ -82,14 +96,14 @@ public class Location : GeographicalEntity
         {
             if (string.IsNullOrWhiteSpace(CountryWithoutOwner))
             {
-                return NameWithStation;
+                return DisplayNameWithCity;
             }
 
-            var proposedTitle = $"{NameWithStation}, {CountryWithoutOwner}";
+            var proposedTitle = $"{DisplayNameWithCity}, {CountryWithoutOwner}";
 
             var country = proposedTitle?.Length > TitleMaximumLength ? CountryCode : CountryWithoutOwner;
 
-            return $"{NameWithStation}, {country}";
+            return $"{DisplayNameWithCity}, {country}";
         }
     }
 

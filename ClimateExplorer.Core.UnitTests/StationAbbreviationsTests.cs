@@ -64,7 +64,7 @@ public class StationAbbreviationsTests
     }
 
     [TestMethod]
-    [DataRow("Geelong (Avalon Airport)")]
+    [DataRow("Avalon Airport (Geelong)")]
     [DataRow("Laws Apex")]
     [DataRow("Base Belgrano II")]
     public void Find_NoAbbreviation_ReturnsEmpty(string name)

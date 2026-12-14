@@ -30,7 +30,7 @@ public partial class LocationDataSetMetadataSidePanel
 
     private string Title => selectedLocation is null
         ? "Data sources"
-        : $"Data sources for {selectedLocation.Name}";
+        : $"Data sources for {selectedLocation.DisplayName}";
 
     private DataSetMetadata? ActiveMetadata => metadata?
         .Select((row, index) => new { Row = row, Key = BuildTabKey(row, index) })

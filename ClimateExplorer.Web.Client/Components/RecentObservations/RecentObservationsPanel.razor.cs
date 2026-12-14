@@ -498,7 +498,7 @@ public partial class RecentObservationsPanel
         }
 
         var fileStream = Exporter.ExportTrendData(Logger, Location, request.DataTypeLabel, request.WindowLabel, request.Points, NavManager.Uri, request.Unit);
-        var fileName = $"{Location.Name}-{request.DataTypeLabel}-{request.WindowLabel}-trend-data.csv";
+        var fileName = $"{Location.DisplayName}-{request.DataTypeLabel}-{request.WindowLabel}-trend-data.csv";
 
         using var streamRef = new DotNetStreamReference(stream: fileStream);
         await JsRuntime.InvokeVoidAsync("downloadFileFromStream", fileName, streamRef);

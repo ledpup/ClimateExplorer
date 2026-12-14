@@ -1,5 +1,7 @@
 ﻿namespace ClimateExplorer.Core.Model;
 
+using System.Text.Json.Serialization;
+
 public class GeographicalEntity
 {
     /// <summary>
@@ -14,6 +16,13 @@ public class GeographicalEntity
 
     public required Guid Id { get; set; }
     public required string Name { get; set; }
+
+    /// <summary>
+    /// The name to show people. A location named after a city shows its station instead (see
+    /// <see cref="Location.DisplayName"/>); <see cref="Name"/> stays the key, in URLs and lookups.
+    /// </summary>
+    [JsonIgnore]
+    public virtual string DisplayName => Name;
 
     /// <summary>
     /// Gets the region or location with this Id. A location is shared with other callers, so treat it as read-only.

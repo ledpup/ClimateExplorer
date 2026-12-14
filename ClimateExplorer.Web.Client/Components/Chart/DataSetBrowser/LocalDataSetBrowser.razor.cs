@@ -69,7 +69,7 @@ public partial class LocalDataSetBrowser
         var currentLocationFolder =
             new DataSetLibraryFolder()
                 {
-                    Name = CurrentLocation.Name + " observations",
+                    Name = CurrentLocation.DisplayName + " observations",
                     DataSets = [],
                 };
 
@@ -91,7 +91,7 @@ public partial class LocalDataSetBrowser
                                 DataAdjustment = md.DataAdjustment,
                                 SourceDataSetId = dsd.Id,
                                 LocationId = CurrentLocation.Id,
-                                LocationName = CurrentLocation.Name,
+                                LocationName = CurrentLocation.DisplayName,
                             },
                         ],
                         SeriesDerivationType = SeriesDerivationTypes.ReturnSingleSeries,
@@ -116,7 +116,7 @@ public partial class LocalDataSetBrowser
                                 DataAdjustment = bestAvailableTempMax.MeasurementDefinition!.DataAdjustment,
                                 SourceDataSetId = bestAvailableTempMax.DataSetDefinition!.Id,
                                 LocationId = CurrentLocation.Id,
-                                LocationName = CurrentLocation.Name,
+                                LocationName = CurrentLocation.DisplayName,
                             },
                             new DataSetLibraryEntry.SourceSeriesSpecification
                             {
@@ -124,7 +124,7 @@ public partial class LocalDataSetBrowser
                                 DataAdjustment = bestAvailableTempMin.MeasurementDefinition!.DataAdjustment,
                                 SourceDataSetId = bestAvailableTempMin.DataSetDefinition!.Id,
                                 LocationId = CurrentLocation.Id,
-                                LocationName = CurrentLocation.Name,
+                                LocationName = CurrentLocation.DisplayName,
                             },
                         ],
                         SeriesDerivationType = SeriesDerivationTypes.DifferenceBetweenTwoSeries,
@@ -144,7 +144,7 @@ public partial class LocalDataSetBrowser
                                 DataAdjustment = bestAvailableTempMax.MeasurementDefinition!.DataAdjustment,
                                 SourceDataSetId = bestAvailableTempMax.DataSetDefinition!.Id,
                                 LocationId = CurrentLocation.Id,
-                                LocationName = CurrentLocation.Name,
+                                LocationName = CurrentLocation.DisplayName,
                             },
                             new DataSetLibraryEntry.SourceSeriesSpecification
                             {
@@ -152,7 +152,7 @@ public partial class LocalDataSetBrowser
                                 DataAdjustment = bestAvailableTempMin.MeasurementDefinition!.DataAdjustment,
                                 SourceDataSetId = bestAvailableTempMin.DataSetDefinition!.Id,
                                 LocationId = CurrentLocation.Id,
-                                LocationName = CurrentLocation.Name,
+                                LocationName = CurrentLocation.DisplayName,
                             },
                         ],
                         SeriesDerivationType = SeriesDerivationTypes.AverageOfMultipleSeries,
@@ -172,7 +172,7 @@ public partial class LocalDataSetBrowser
             var comparisonFolder =
                 new DataSetLibraryFolder()
                 {
-                    Name = $"{CurrentLocation.Name} relative to {PreviousLocation.Name}",
+                    Name = $"{CurrentLocation.DisplayName} relative to {PreviousLocation.DisplayName}",
                     DataSets = [],
                 };
 
@@ -198,7 +198,7 @@ public partial class LocalDataSetBrowser
                                         DataAdjustment = bestMatchingMeasurementAtPreviousLocation.Item2.DataAdjustment,
                                         SourceDataSetId = bestMatchingMeasurementAtPreviousLocation.Item1.Id,
                                         LocationId = PreviousLocation.Id,
-                                        LocationName = PreviousLocation.Name,
+                                        LocationName = PreviousLocation.DisplayName,
                                     },
                                     new DataSetLibraryEntry.SourceSeriesSpecification
                                     {
@@ -206,7 +206,7 @@ public partial class LocalDataSetBrowser
                                         DataAdjustment = measurementAtCurrentLocation.Item2.DataAdjustment,
                                         SourceDataSetId = measurementAtCurrentLocation.Item1.Id,
                                         LocationId = CurrentLocation.Id,
-                                        LocationName = CurrentLocation.Name,
+                                        LocationName = CurrentLocation.DisplayName,
                                     },
                             ],
                             SeriesDerivationType = SeriesDerivationTypes.DifferenceBetweenTwoSeries,
