@@ -58,7 +58,16 @@
 
 .collapsible-title-full {
     display: block;
-    line-height: 48px;
+}
+
+/* The full title shows here until collapsible-title.js runs, and the shorter ones once it picks them for a
+   long name, so they all keep the header's height */
+@media (min-width: 1025px) {
+    .collapsible-title-full,
+    .collapsible-title-compact,
+    .collapsible-title-minimal {
+        line-height: 48px;
+    }
 }
 
 @media (max-width: 1024px) {
@@ -81,6 +90,18 @@
     }
 }
 
+/* collapsible-title.js names the longest title that fits the header (wwwroot/js/collapsible-title.js). Until it
+   runs, the breakpoints above choose by screen width alone. */
+.collapsible-title[data-title-fit] > span {
+    display: none;
+}
+
+.collapsible-title[data-title-fit="full"] > .collapsible-title-full,
+.collapsible-title[data-title-fit="compact"] > .collapsible-title-compact,
+.collapsible-title[data-title-fit="minimal"] > .collapsible-title-minimal {
+    display: block;
+}
+
 
 @media (min-width: 768px) {
     .collapsible-panel {
@@ -98,7 +119,9 @@
         padding: 4px 8px;
     }
 
-        .collapsible-panel.collapsible-small .collapsible-title-full {
+        .collapsible-panel.collapsible-small .collapsible-title-full,
+        .collapsible-panel.collapsible-small .collapsible-title-compact,
+        .collapsible-panel.collapsible-small .collapsible-title-minimal {
             line-height: normal;
         }
 
