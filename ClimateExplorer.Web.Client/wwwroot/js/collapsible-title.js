@@ -48,14 +48,25 @@ function observe(element) {
 
 let scanQueued = false;
 
-// Whether a title's text fits its span. scrollWidth and clientWidth are rounded to whole pixels, so text a fraction
-// of a pixel too wide would pass as fitting and still be drawn with an ellipsis. The text's own box (a Range around
-// it, which clipping doesn't shorten) and the span's are measured to the fraction.
+// Whether a title's text fits its span: whether the span is as wide as it would be with no limit on its width. Both
+// widths come from layout, rounded the same way. The text's own width (a Range around it) can't be used: on a phone
+// with a fractional pixel ratio (Chrome on Android at 2.8125) it can come out a few thousandths of a pixel wider
+// than a span that holds it without an ellipsis, so a title that fits was rejected. scrollWidth and clientWidth
+// can't either: they're rounded to whole pixels, so text a fraction of a pixel too wide would pass and be drawn
+// with an ellipsis.
 function fits(span) {
-    const range = document.createRange();
-    range.selectNodeContents(span);
+    const width = span.getBoundingClientRect().width;
+    const style = span.style.cssText;
 
-    return range.getBoundingClientRect().width <= span.getBoundingClientRect().width;
+    span.style.flex = "none";
+    span.style.maxWidth = "none";
+    span.style.width = "max-content";
+
+    const unlimited = span.getBoundingClientRect().width;
+
+    span.style.cssText = style;
+
+    return unlimited <= width;
 }
 
 function fit(title, force = false) {
