@@ -5,7 +5,7 @@
 @using ClimateExplorer.Web.Client.UiModel.RecentObservations
 @using static ClimateExplorer.Core.Enums
 
-<Collapsible @ref="LocationCollapsible" Title="@Location?.DisplayTitle" CompactTitle="@Location?.CodeTitle" MinimalTitle="@Location?.Name" OnShowOrHide="OverviewShowOrHideHandler" CollapserSize="Collapsible.CollapserSizes.ExtraLarge" TitleTooltip="@LocationTitleTooltip">
+<Collapsible @ref="LocationCollapsible" Title="@Location?.DisplayTitle" CompactTitle="@Location?.CodeTitle" MinimalTitle="@Location?.DisplayName" OnShowOrHide="OverviewShowOrHideHandler" CollapserSize="Collapsible.CollapserSizes.ExtraLarge" TitleTooltip="@LocationTitleTooltip">
     <CollapsedContent>
         <span class="chart-controls">
             <Tooltip Multiline="true" Style="display: inline-block" Text="Change the current location. Four ways to choose:<br>• Near me — use browser location<br>• Random — a surprise location<br>• Search — type a location name<br>• Nearby — closest stations">
@@ -64,12 +64,12 @@
             </LoadingIndicator>
         </div>
         <LoadingIndicator Visible="@StripeLoadingIndicatorVisible" ZIndex="5">
-            <ClimateStripe UnitOfMeasure="UnitOfMeasure.DegreesCelsius" LocationName=@Location?.Name LocationMean=@TemperatureLocationMean DataRecords="@TemperatureAnomalyRecords" OnYearFilterChange="HandleOnYearFilterChange" ShowInfo="true" />
+            <ClimateStripe UnitOfMeasure="UnitOfMeasure.DegreesCelsius" LocationName=@Location?.DisplayName LocationMean=@TemperatureLocationMean DataRecords="@TemperatureAnomalyRecords" OnYearFilterChange="HandleOnYearFilterChange" ShowInfo="true" />
             <ExtremeYears HighLabel="Warmest years" LowLabel="Coolest years" UnitOfMeasure="UnitOfMeasure.DegreesCelsius" DataRecords="@TemperatureAnomalyRecords" OnYearFilterChange="HandleOnYearFilterChange" />
             @if (DisplayPrecipitation && PrecipitationLocationMean != null)
             {
                 <div class="dashboard-climate-section dashboard-climate-section--precipitation">
-                    <ClimateStripe UnitOfMeasure="UnitOfMeasure.Millimetres" LocationName=@Location?.Name LocationMean=@PrecipitationLocationMean DataRecords="@PrecipitationAnomalyRecords" OnYearFilterChange="HandleOnPrecipitationYearFilterChange" ShowInfo="false" />
+                    <ClimateStripe UnitOfMeasure="UnitOfMeasure.Millimetres" LocationName=@Location?.DisplayName LocationMean=@PrecipitationLocationMean DataRecords="@PrecipitationAnomalyRecords" OnYearFilterChange="HandleOnPrecipitationYearFilterChange" ShowInfo="false" />
                     <ExtremeYears HighLabel="Wettest years" LowLabel="Driest years" HighFirst="false" UnitOfMeasure="UnitOfMeasure.Millimetres" DataRecords="@PrecipitationAnomalyRecords" OnYearFilterChange="HandleOnPrecipitationYearFilterChange" />
                 </div>
             }
@@ -77,11 +77,11 @@
     </Content>
 </Collapsible>
 
-<SidePanel @ref="climateRecordsSidePanel" Title="@("Climate records for " + Location?.Name)" AllowExpand="true">
+<SidePanel @ref="climateRecordsSidePanel" Title="@("Climate records for " + Location?.DisplayName)" AllowExpand="true">
     <ClimateRecords Location="@Location" DataSetDefinitions="@DataSetDefinitions" />
 </SidePanel>
 
-<SidePanel @ref="recentObservationsSidePanel" Title="@("Recent observations for " + Location?.Name)" Width="85%" AllowExpand="true">
+<SidePanel @ref="recentObservationsSidePanel" Title="@("Recent observations for " + Location?.DisplayName)" Width="85%" AllowExpand="true">
     <RecentObservationsPanel Context="@RecentObservationsContext.ForLocation(Location)" Location="@Location" DataSetDefinitions="@DataSetDefinitions" />
 </SidePanel>
 

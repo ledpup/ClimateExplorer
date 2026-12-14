@@ -25,7 +25,7 @@ public sealed record SourceSeriesSpecification
                 new SourceSeriesSpecification
                 {
                     LocationId = location.Id,
-                    LocationName = location.Name,
+                    LocationName = location.DisplayName,
                     DataSetDefinition = dsdmd.DataSetDefinition!,
                     MeasurementDefinition = dsdmd.MeasurementDefinition!,
                     Hemisphere = (location as Location)?.Coordinates.Latitude is { } latitude ? MeteorologicalSeasonCalculator.GetHemisphere(latitude) : null,

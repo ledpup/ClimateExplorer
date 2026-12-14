@@ -8,7 +8,7 @@ public sealed record RecentObservationsContext(Guid Id, string Name, double? Lat
     {
         return location is null
             ? null
-            : new RecentObservationsContext(location.Id, location.Name, location.Coordinates.Latitude, ObservationDomainCatalog.DefaultLocationDomains);
+            : new RecentObservationsContext(location.Id, location.DisplayName, location.Coordinates.Latitude, ObservationDomainCatalog.DefaultLocationDomains);
     }
 
     public static RecentObservationsContext ForAtmosphere()

@@ -577,7 +577,7 @@ public partial class ClimateRecords
         var fileStream = Exporter!.ExportClimateRecords(Logger!, Location, records, NavManager!.Uri, exportDataResolution, exportUnitOfMeasure, Units);
         var adj = SelectedDataAdjustment.HasValue ? $"-{SelectedDataAdjustment.Value}" : string.Empty;
         var monthLabel = SelectedMonth != 0 ? $"-{CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedMonthName(SelectedMonth)}" : string.Empty;
-        var fileName = $"{Location.Name}-{SelectedDataType}{adj}-{ActiveView.ToString().ToLowerInvariant()}{monthLabel}-records.csv";
+        var fileName = $"{Location.DisplayName}-{SelectedDataType}{adj}-{ActiveView.ToString().ToLowerInvariant()}{monthLabel}-records.csv";
 
         using var streamRef = new DotNetStreamReference(stream: fileStream);
         await JsRuntime!.InvokeVoidAsync("downloadFileFromStream", fileName, streamRef);

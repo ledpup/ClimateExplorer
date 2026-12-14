@@ -53,7 +53,7 @@ public sealed class ChartSeriesLocationSubstitutionService : IChartSeriesLocatio
         }
 
         sss.LocationId = location.Id;
-        sss.LocationName = location.Name;
+        sss.LocationName = location.DisplayName;
         sss.Hemisphere = MeteorologicalSeasonCalculator.GetHemisphere(location.Coordinates.Latitude);
 
         var dataMatches = new List<DataSubstitute>
@@ -177,7 +177,7 @@ public sealed class ChartSeriesLocationSubstitutionService : IChartSeriesLocatio
                     {
                         DataSetDefinition = newDsd,
                         LocationId = location.Id,
-                        LocationName = location.Name,
+                        LocationName = location.DisplayName,
                         MeasurementDefinition = newMd,
                         Hemisphere = MeteorologicalSeasonCalculator.GetHemisphere(location.Coordinates.Latitude),
                     },

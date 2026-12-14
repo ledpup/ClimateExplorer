@@ -10,10 +10,10 @@
     <p>For example:</p>
     <ul>
         <li>
-            In the last 30 years of records at <strong>@Location?.Name</strong> (the years @CalculatedAnomaly.FirstYearInLast30Years-@CalculatedAnomaly.LastYearInLast30Years) the average precipitation was <strong>@FormatAverage(CalculatedAnomaly.AverageOfLast30Years)</strong>.
+            In the last 30 years of records at <strong>@Location?.DisplayName</strong> (the years @CalculatedAnomaly.FirstYearInLast30Years-@CalculatedAnomaly.LastYearInLast30Years) the average precipitation was <strong>@FormatAverage(CalculatedAnomaly.AverageOfLast30Years)</strong>.
         </li>
         <li>
-            The first half of the records at <strong>@Location?.Name</strong> (the years @CalculatedAnomaly.FirstYearInFirstHalf-@CalculatedAnomaly.LastYearInFirstHalf, @CalculatedAnomaly.CountOfFirstHalf years in total) the average precipitation was <strong>@FormatAverage(CalculatedAnomaly.AverageOfFirstHalf)</strong>.
+            The first half of the records at <strong>@Location?.DisplayName</strong> (the years @CalculatedAnomaly.FirstYearInFirstHalf-@CalculatedAnomaly.LastYearInFirstHalf, @CalculatedAnomaly.CountOfFirstHalf years in total) the average precipitation was <strong>@FormatAverage(CalculatedAnomaly.AverageOfFirstHalf)</strong>.
         </li>
         <li>
             The difference is <strong>@AnomalyAsString</strong> (after rounding to @AnomalyDecimals decimal place@(AnomalyDecimals == 1 ? string.Empty : "s")).
@@ -24,10 +24,10 @@ else if (Location is not null)
 {
     @if (CompleteYearCount is { } count)
     {
-        <p><strong>@Location.Name</strong> has @count complete year@(count == 1 ? string.Empty : "s") of precipitation records, so it doesn't have a precipitation anomaly.</p>
+        <p><strong>@Location.DisplayName</strong> has @count complete year@(count == 1 ? string.Empty : "s") of precipitation records, so it doesn't have a precipitation anomaly.</p>
     }
     else
     {
-        <p><strong>@Location.Name</strong> doesn't have precipitation records, so it doesn't have a precipitation anomaly.</p>
+        <p><strong>@Location.DisplayName</strong> doesn't have precipitation records, so it doesn't have a precipitation anomaly.</p>
     }
 }

@@ -44,6 +44,18 @@ public class AutocompleteFilterTests
     }
 
     [TestMethod]
+    public void Filter_QueryStartsNameInBrackets_RanksWithPrefixMatches()
+    {
+        string[] locations = ["North Geelong, Australia", "Avalon Airport (Geelong), Australia", "Geelong Racecourse, Australia"];
+
+        var results = AutocompleteFilter.Filter(locations, x => x, "geel", minLength: 2, max: 50, out _);
+
+        CollectionAssert.AreEqual(
+            new[] { "Avalon Airport (Geelong), Australia", "Geelong Racecourse, Australia", "North Geelong, Australia" },
+            results.ToArray());
+    }
+
+    [TestMethod]
     public void Filter_MoreMatchesThanMax_ReturnsMaxAndSetsCapped()
     {
         var results = AutocompleteFilter.Filter(Locations, x => x, "australia", minLength: 2, max: 3, out var capped);

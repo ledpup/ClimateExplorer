@@ -9,7 +9,7 @@ public class AbbreviationTooltipTests
     [TestMethod]
     public void Build_NoAbbreviations_ReturnsNull()
     {
-        Assert.IsNull(AbbreviationTooltip.Build("Geelong (Avalon Airport)"));
+        Assert.IsNull(AbbreviationTooltip.Build("Avalon Airport (Geelong)"));
     }
 
     [TestMethod]

@@ -196,8 +196,8 @@ var dataFileMapping = new DataFileMapping
 
 selectedStations.ForEach(x =>
     {
-        // A city station is named after its city, with the station kept alongside: "Geelong (Avalon Airport)". The
-        // station file keeps the station's own name.
+        // A city station is named after its city, with the station kept alongside; the site shows the station first,
+        // "Avalon Airport (Geelong)". The station file keeps the station's own name.
         var stationName = Station.ToDisplayName(x.Name!);
         var city = cityByStationId.GetValueOrDefault(x.Id);
         var location = new Location

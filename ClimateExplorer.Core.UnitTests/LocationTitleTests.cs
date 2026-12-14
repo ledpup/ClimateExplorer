@@ -8,11 +8,32 @@ namespace ClimateExplorer.Core.UnitTests;
 public class LocationTitleTests
 {
     [TestMethod]
-    public void FullTitle_WithStationName_PutsStationInBracketsAfterName()
+    public void FullTitle_WithStationName_PutsCityInBracketsAfterStation()
     {
         var location = CreateLocation("Geelong", "Avalon Airport");
 
-        Assert.AreEqual("Geelong (Avalon Airport), Australia", location.FullTitle);
+        Assert.AreEqual("Avalon Airport (Geelong), Australia", location.FullTitle);
+    }
+
+    [TestMethod]
+    [DataRow("Surat", "Surat", "Surat, Australia")]
+    [DataRow("Surat", "SURAT", "SURAT, Australia")]
+    [DataRow("Dubai", "Dubai Intl", "Dubai Intl, Australia")]
+    [DataRow("Waukegan", "Chicago Waukegan Rgnl AP", "Chicago Waukegan Rgnl AP, Australia")]
+    [DataRow("San-Pedro", "San-Pedro AP", "San-Pedro AP, Australia")]
+    public void FullTitle_StationNameHoldsName_LeavesBracketsOut(string name, string stationName, string expected)
+    {
+        var location = CreateLocation(name, stationName);
+
+        Assert.AreEqual(expected, location.FullTitle);
+    }
+
+    [TestMethod]
+    public void FullTitle_StationNameHoldsNameOnlyAsPartOfAWord_KeepsBrackets()
+    {
+        var location = CreateLocation("Sale", "Salem");
+
+        Assert.AreEqual("Salem (Sale), Australia", location.FullTitle);
     }
 
     [TestMethod]
@@ -26,26 +47,58 @@ public class LocationTitleTests
     [TestMethod]
     public void DisplayTitle_WithStationNameOverMaximumLength_UsesCountryCode()
     {
-        // "Geelong (Avalon Airport), Australia" is 35 characters, over the 30 allowed.
+        // "Avalon Airport (Geelong), Australia" is 35 characters, over the 30 allowed.
         var location = CreateLocation("Geelong", "Avalon Airport");
 
-        Assert.AreEqual("Geelong (Avalon Airport), AU", location.DisplayTitle);
+        Assert.AreEqual("Avalon Airport (Geelong), AU", location.DisplayTitle);
     }
 
     [TestMethod]
     public void DisplayTitle_WithShortStationName_UsesCountryName()
     {
-        var location = CreateLocation("Ayr", "Ayr Dpi");
+        var location = CreateLocation("Ayr", "Home Hill");
 
-        Assert.AreEqual("Ayr (Ayr Dpi), Australia", location.DisplayTitle);
+        Assert.AreEqual("Home Hill (Ayr), Australia", location.DisplayTitle);
     }
 
     [TestMethod]
-    public void CodeTitle_WithStationName_LeavesStationOut()
+    public void CodeTitle_WithStationName_IsStationAndCountryCode()
     {
         var location = CreateLocation("Geelong", "Avalon Airport");
 
-        Assert.AreEqual("Geelong, AU", location.CodeTitle);
+        Assert.AreEqual("Avalon Airport, AU", location.CodeTitle);
+    }
+
+    [TestMethod]
+    public void CodeTitle_WithoutStationName_IsNameAndCountryCode()
+    {
+        var location = CreateLocation("Laverton", null);
+
+        Assert.AreEqual("Laverton, AU", location.CodeTitle);
+    }
+
+    [TestMethod]
+    public void DisplayName_WithStationName_IsStation()
+    {
+        var location = CreateLocation("Geelong", "Avalon Airport");
+
+        Assert.AreEqual("Avalon Airport", location.DisplayName);
+    }
+
+    [TestMethod]
+    public void DisplayName_WithoutStationName_IsName()
+    {
+        var location = CreateLocation("Laverton", null);
+
+        Assert.AreEqual("Laverton", location.DisplayName);
+    }
+
+    [TestMethod]
+    public void DisplayName_Serialized_IsLeftOut()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(CreateLocation("Geelong", "Avalon Airport"));
+
+        Assert.DoesNotContain("DisplayName", json);
     }
 
     [TestMethod]

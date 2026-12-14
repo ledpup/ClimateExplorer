@@ -80,7 +80,7 @@
         <LoadingIndicator Visible="@LoadingIndicatorVisible">
             <div class="table-card">
                 <div class="table-header">
-                    <span>@Location?.Name - @RecordsTitle@(SelectedMonth == 0 ? string.Empty : " - " + CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(SelectedMonth))@(ActiveView == RecordView.Daily && SelectedDay != 0 ? " " + SelectedDay : string.Empty)</span>
+                    <span>@Location?.DisplayName - @RecordsTitle@(SelectedMonth == 0 ? string.Empty : " - " + CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(SelectedMonth))@(ActiveView == RecordView.Daily && SelectedDay != 0 ? " " + SelectedDay : string.Empty)</span>
                 </div>
                 @if (ClimateRecordRows.Count > 0)
                 {
