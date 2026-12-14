@@ -28,6 +28,16 @@ const observedHeaders = new WeakSet();
 
 let scanQueued = false;
 
+// Whether a title's text fits its span. scrollWidth and clientWidth are rounded to whole pixels, so text a fraction
+// of a pixel too wide would pass as fitting and still be drawn with an ellipsis. The text's own box (a Range around
+// it, which clipping doesn't shorten) and the span's are measured to the fraction.
+function fits(span) {
+    const range = document.createRange();
+    range.selectNodeContents(span);
+
+    return range.getBoundingClientRect().width <= span.getBoundingClientRect().width;
+}
+
 function fit(title, force = false) {
     const header = title.closest(".collapsible-header");
 
@@ -66,14 +76,14 @@ function fit(title, force = false) {
     for (const [i, variant] of variants.entries()) {
         title.setAttribute("data-title-fit", variant);
 
-        if (spans[i].scrollWidth <= spans[i].clientWidth) {
+        if (fits(spans[i])) {
             chosen = variant;
             break;
         }
     }
 
     title.setAttribute("data-title-fit", chosen);
-    fittedTo.set(title, `${header.clientWidth}|${header.textContent}`);
+    fittedTo.set(title, signature);
 }
 
 function scan() {
