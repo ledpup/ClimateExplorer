@@ -5,26 +5,46 @@
 // choose the title.
 //
 // Loaded once from App.razor and run on the whole document, like tooltip.js, so it works during prerender and
-// needs no per-component interop. It refits a title when its header changes width, when the title's text
-// changes (a new location), and once web fonts have loaded.
+// needs no per-component interop. It refits a title when its header changes size, when the text it shows changes
+// size (its font settling while the page loads), when the title's text changes (a new location), and once web
+// fonts and stylesheets have loaded.
 
 const variants = ["full", "compact", "minimal"];
 
-// What each title was last fitted to: its header's width and text. A refit that changes neither is skipped,
-// which also stops the header's own resizing (from a refit) from starting another.
+// What each title was last fitted to: its header's width and text. A document change that alters neither skips
+// the refit, so the page's other updates don't lay every title out again. A change in size always refits: the
+// text can grow or shrink while the header's width and text stay the same, as when Chrome on Android adjusts
+// font sizes while the page loads.
 const fittedTo = new WeakMap();
 
+// Watches each header and its three title spans. A refit that picks the same title leaves every size as it was,
+// so it doesn't start another.
 const resizeObserver = new ResizeObserver(entries => {
+    const titles = new Set();
+
     for (const entry of entries) {
-        const title = entry.target.querySelector(".collapsible-title");
+        const title = entry.target.classList.contains("collapsible-header")
+            ? entry.target.querySelector(".collapsible-title")
+            : entry.target.closest(".collapsible-title");
 
         if (title) {
-            fit(title);
+            titles.add(title);
         }
+    }
+
+    for (const title of titles) {
+        fit(title, true);
     }
 });
 
-const observedHeaders = new WeakSet();
+const observed = new WeakSet();
+
+function observe(element) {
+    if (element && !observed.has(element)) {
+        observed.add(element);
+        resizeObserver.observe(element);
+    }
+}
 
 let scanQueued = false;
 
@@ -90,11 +110,10 @@ function scan() {
     scanQueued = false;
 
     for (const title of document.querySelectorAll(".collapsible-title")) {
-        const header = title.closest(".collapsible-header");
+        observe(title.closest(".collapsible-header"));
 
-        if (header && !observedHeaders.has(header)) {
-            observedHeaders.add(header);
-            resizeObserver.observe(header);
+        for (const span of title.children) {
+            observe(span);
         }
 
         fit(title);
@@ -112,11 +131,15 @@ function queueScan() {
 
 new MutationObserver(queueScan).observe(document.body, { childList: true, subtree: true, characterData: true });
 
-// Text measured in a fallback font can fit where the web font doesn't, or the other way round
-document.fonts.ready.then(() => {
+function refitAll() {
     for (const title of document.querySelectorAll(".collapsible-title")) {
         fit(title, true);
     }
-});
+}
+
+// Text measured in a fallback font can fit where the web font doesn't, or the other way round; and the deferred
+// stylesheets (Font Awesome's icons) change the header's other content
+document.fonts.ready.then(refitAll);
+window.addEventListener("load", refitAll);
 
 queueScan();
