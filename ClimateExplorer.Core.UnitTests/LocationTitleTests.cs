@@ -154,6 +154,34 @@ public class LocationTitleTests
     }
 
     [TestMethod]
+    [DataRow("ECHUCAAERODROME", "ECHUCA  AERODROME", "ECHUCA_AERODROME")]
+    [DataRow("JOPLIN_REGIONALAIRPORT", "JOPLIN REGIONAL AIRPORT", "JOPLIN_REGIONAL_AIRPORT")]
+    [DataRow("CAPT_JOSE_AQUINONES_GONZALE", "CAPT JOSE A QUINONES GONZALE", "CAPT_JOSE_A_QUINONES_GONZALE")]
+    public void RestoreWordBreaks_ReferenceHasMoreBreaks_TakesThem(string name, string reference, string expected)
+    {
+        Assert.AreEqual(expected, Station.RestoreWordBreaks(name, reference));
+    }
+
+    [TestMethod]
+    [DataRow("PAINTER_2W", "PAINTER 2 W")]
+    [DataRow("PINE_VIEW_DAM", "PINEVIEW DAM")]
+    [DataRow("MILAN_1_NW", "MILAN 1NW")]
+    [DataRow("AVALON_AIRPORT", "AVALON AIRPORT")]
+    [DataRow("ECHUCAAERODROME", "ECHUCA AIRPORT")]
+    [DataRow("ECHUCAAERODROME", null)]
+    [DataRow("PINEVIEW_DAM", "PINE VIEW RESERVOIR")]
+    public void RestoreWordBreaks_ReferenceDoesNotOnlyAddBreaksBetweenLetters_KeepsName(string name, string? reference)
+    {
+        Assert.AreEqual(name, Station.RestoreWordBreaks(name, reference));
+    }
+
+    [TestMethod]
+    public void RestoreWordBreaks_ThenToDisplayName_ReadsAsWords()
+    {
+        Assert.AreEqual("Echuca Aerodrome", Station.ToDisplayName(Station.RestoreWordBreaks("ECHUCAAERODROME", "ECHUCA AERODROME")));
+    }
+
+    [TestMethod]
     [DataRow("MACAPA", "Macapa")]
     [DataRow("SAN PEDRO", "San Pedro")]
     public void ToDisplayName_OrdinaryWord_TitleCase(string name, string expected)

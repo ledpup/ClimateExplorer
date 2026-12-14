@@ -5422,7 +5422,7 @@
   },
   {
     "Id": "IN001080500",
-    "Name": "BEGUMPETOBSY",
+    "Name": "BEGUMPET_OBSY",
     "CountryCode": "IN",
     "Coordinates": {
       "Latitude": 17.450000762939453,
@@ -5617,7 +5617,7 @@
   },
   {
     "Id": "ASN00080015",
-    "Name": "ECHUCAAERODROME",
+    "Name": "ECHUCA_AERODROME",
     "CountryCode": "AU",
     "Coordinates": {
       "Latitude": -36.16469955444336,
@@ -5838,7 +5838,7 @@
   },
   {
     "Id": "CUM00078325",
-    "Name": "CASA_BLANCALA_HABANA",
+    "Name": "CASA_BLANCA_LA_HABANA",
     "CountryCode": "CU",
     "Coordinates": {
       "Latitude": 23.16699981689453,
@@ -19475,7 +19475,7 @@
   },
   {
     "Id": "USC00080211",
-    "Name": "APALACHICOLAAIRPORT",
+    "Name": "APALACHICOLA_AIRPORT",
     "CountryCode": "US",
     "Coordinates": {
       "Latitude": 29.725799560546875,
@@ -20827,7 +20827,7 @@
   },
   {
     "Id": "USC00152791",
-    "Name": "CAVE_RUNLAKE",
+    "Name": "CAVE_RUN_LAKE",
     "CountryCode": "US",
     "Coordinates": {
       "Latitude": 38.122798919677734,
@@ -25442,7 +25442,7 @@
   },
   {
     "Id": "USW00013987",
-    "Name": "JOPLIN_REGIONALAIRPORT",
+    "Name": "JOPLIN_REGIONAL_AIRPORT",
     "CountryCode": "US",
     "Coordinates": {
       "Latitude": 37.14670181274414,
@@ -44262,7 +44262,7 @@
   },
   {
     "Id": "CUM00078355",
-    "Name": "CAMAGUEYCAMAGUEY",
+    "Name": "CAMAGUEY_CAMAGUEY",
     "CountryCode": "CU",
     "Coordinates": {
       "Latitude": 21.399999618530273,
@@ -44392,7 +44392,7 @@
   },
   {
     "Id": "PEM00084452",
-    "Name": "CAPT_JOSE_AQUINONES_GONZALE",
+    "Name": "CAPT_JOSE_A_QUINONES_GONZALE",
     "CountryCode": "PE",
     "Coordinates": {
       "Latitude": -6.7870001792907715,
@@ -44431,7 +44431,7 @@
   },
   {
     "Id": "CUM00078310",
-    "Name": "CABO_SAN_ANTONIOPINAR_DEL",
+    "Name": "CABO_SAN_ANTONIO_PINAR_DEL",
     "CountryCode": "CU",
     "Coordinates": {
       "Latitude": 21.867000579833984,
@@ -45588,7 +45588,7 @@
   },
   {
     "Id": "CUM00078369",
-    "Name": "PUNTA_DE_MAISIGUANTANAMO",
+    "Name": "PUNTA_DE_MAISI_GUANTANAMO",
     "CountryCode": "CU",
     "Coordinates": {
       "Latitude": 20.25,
@@ -49019,7 +49019,7 @@
   },
   {
     "Id": "MXM00076903",
-    "Name": "TAPACHULACHIS",
+    "Name": "TAPACHULA_CHIS",
     "CountryCode": "MX",
     "Coordinates": {
       "Latitude": 14.916999816894531,
@@ -49370,7 +49370,7 @@
   },
   {
     "Id": "MXM00076548",
-    "Name": "TAMPICOTAMPS",
+    "Name": "TAMPICO_TAMPS",
     "CountryCode": "MX",
     "Coordinates": {
       "Latitude": 22.200000762939453,
@@ -51268,7 +51268,7 @@
   },
   {
     "Id": "USC00415766",
-    "Name": "MCKINNEYMUNICIPAL_AIRPORT",
+    "Name": "MCKINNEY_MUNICIPAL_AIRPORT",
     "CountryCode": "US",
     "Coordinates": {
       "Latitude": 33.19029998779297,
@@ -61135,7 +61135,7 @@
   },
   {
     "Id": "IN025010100",
-    "Name": "MINICOYOBSY",
+    "Name": "MINICOY_OBSY",
     "CountryCode": "IN",
     "Coordinates": {
       "Latitude": 8.300000190734863,

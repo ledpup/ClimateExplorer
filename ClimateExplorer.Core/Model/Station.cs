@@ -78,6 +78,51 @@ public partial class Station
         return StationAbbreviations.WordRegex().Replace(titleCase, x => ToDisplayWord(x.Value));
     }
 
+    /// <summary>
+    /// Puts back the word breaks a GHCNm station name lost, taking them from another source's name for the same
+    /// station (GHCN-Daily's). GHCNm runs some words together ("ECHUCAAERODROME", "JOPLIN_REGIONALAIRPORT") where
+    /// GHCN-Daily has "ECHUCA AERODROME" and "JOPLIN REGIONAL AIRPORT".
+    /// </summary>
+    /// <remarks>
+    /// The other name is used only when it has the same characters, keeps every break the GHCNm name has, and adds
+    /// breaks only between two letters. So "PAINTER_2W" stays as it is ("PAINTER 2 W" splits a compass offset),
+    /// and so does "PINE_VIEW_DAM" ("PINEVIEW DAM" has fewer breaks). The result keeps GHCNm's form, with
+    /// underscores, for <see cref="ToDisplayName"/>.
+    /// </remarks>
+    /// <param name="name">The GHCNm name, words separated by underscores.</param>
+    /// <param name="reference">The other source's name, words separated by spaces, or null if it has none.</param>
+    /// <returns>The name with the other source's word breaks, or the name unchanged.</returns>
+    public static string RestoreWordBreaks(string name, string? reference)
+    {
+        if (string.IsNullOrWhiteSpace(reference))
+        {
+            return name;
+        }
+
+        var (letters, breaks) = SplitWords(name.Split('_', StringSplitOptions.RemoveEmptyEntries));
+        var (referenceLetters, referenceBreaks) = SplitWords(reference.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        if (!string.Equals(letters, referenceLetters, StringComparison.OrdinalIgnoreCase)
+            || !breaks.IsProperSubsetOf(referenceBreaks)
+            || referenceBreaks.Except(breaks).Any(x => !char.IsLetter(letters[x - 1]) || !char.IsLetter(letters[x])))
+        {
+            return name;
+        }
+
+        var restored = new System.Text.StringBuilder();
+        for (var i = 0; i < letters.Length; i++)
+        {
+            if (referenceBreaks.Contains(i))
+            {
+                restored.Append('_');
+            }
+
+            restored.Append(letters[i]);
+        }
+
+        return restored.ToString();
+    }
+
     public override string ToString()
     {
         return Id;
@@ -103,4 +148,22 @@ public partial class Station
     // A compass point, optionally after a distance: "NE", "SSW", "3N", "4WNW"
     [GeneratedRegex(@"^\d*(N|S|E|W|NE|NW|SE|SW|NNE|ENE|ESE|SSE|SSW|WSW|WNW|NNW)$")]
     private static partial Regex CompassOffsetRegex();
+
+    // The words joined, and where each word after the first starts in the joined string.
+    private static (string Letters, HashSet<int> Breaks) SplitWords(string[] words)
+    {
+        var breaks = new HashSet<int>();
+        var length = 0;
+        foreach (var word in words)
+        {
+            if (length > 0)
+            {
+                breaks.Add(length);
+            }
+
+            length += word.Length;
+        }
+
+        return (string.Concat(words), breaks);
+    }
 }

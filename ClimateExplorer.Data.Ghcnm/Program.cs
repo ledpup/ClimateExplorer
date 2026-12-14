@@ -62,6 +62,9 @@ logger.LogInformation($"{dataStations.Count} stations found by reading the data 
 var ghcnIdToLocationIds = await GetGhcnIdToLocationIds(dataStations, logger);
 var fullStations = await GetStations("qcf", dataStations);
 
+// GHCNm runs some names' words together; GHCN-Daily's name for the same station has them apart
+await GhcndStationNames.RestoreWordBreaks(fullStations, logger);
+
 logger.LogInformation($"{fullStations.Count} stations found by reading the meta-data file and combining with country and stations found via the data files");
 
 var newStations = new List<string>();

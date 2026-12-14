@@ -22,6 +22,9 @@
     <Content Include="MetaData\geonames-cities.tsv">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\ClimateExplorer.Data.Ghcnd\ghcnd-stations.txt" Link="MetaData\ghcnd-stations.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="MetaData\ghcnm-fips-to-iso.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
