@@ -217,13 +217,28 @@ public static class DataReaderFunctions
             return null;
         }
 
+        await using var stream = await OpenSourceFile(sourceFilePath, datasetsFolder);
         if (dataFileSource.ArchiveEntryPathFormat == null)
         {
-            return await File.ReadAllLinesAsync(sourceFilePath);
+            using var reader = new StreamReader(stream);
+            return ReadLines(reader);
         }
 
         var archiveEntryPath = ResolveArchiveEntryPath(dataFileSource.ArchiveEntryPathFormat, station);
-        return ReadLinesFromZipFileEntry(sourceFilePath, archiveEntryPath);
+        return ReadLinesFromZipFileEntry(stream, archiveEntryPath);
+    }
+
+    private static async Task<Stream> OpenSourceFile(string sourceFilePath, string datasetsFolder)
+    {
+        if (SourceFileReadLog.Current is not { } readLog)
+        {
+            return new FileStream(sourceFilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+
+        // Parse the same bytes that are hashed, rather than reading the file twice.
+        var content = await File.ReadAllBytesAsync(sourceFilePath);
+        readLog.Record(Path.GetRelativePath(Path.GetFullPath(datasetsFolder), sourceFilePath), content);
+        return new MemoryStream(content);
     }
 
     private static async Task<List<DataRecord>> ReadDataFile(
@@ -363,9 +378,8 @@ public static class DataReaderFunctions
         return resolvedPath;
     }
 
-    private static string[]? ReadLinesFromZipFileEntry(string zipFilename, string zipEntryFilename)
+    private static string[]? ReadLinesFromZipFileEntry(Stream zipFileStream, string zipEntryFilename)
     {
-        using FileStream zipFileStream = new FileStream(zipFilename, FileMode.Open, FileAccess.Read, FileShare.Read);
         using ZipArchive archive = new ZipArchive(zipFileStream, ZipArchiveMode.Read);
         ZipArchiveEntry? siteFileEntry = archive.GetEntry(zipEntryFilename);
 
@@ -375,7 +389,11 @@ public static class DataReaderFunctions
         }
 
         using StreamReader sr = new(siteFileEntry.Open());
+        return ReadLines(sr);
+    }
 
+    private static string[] ReadLines(StreamReader sr)
+    {
         // This could probably be optimized
         var lineList = new List<string>();
 

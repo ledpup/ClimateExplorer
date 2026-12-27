@@ -63,10 +63,11 @@ public sealed class DataSetSourceUpdateCoordinatorTests
         var stateStore = new MemoryStateStore();
         var coordinator = CreateCoordinator(new StubDownloader(ValidNinoContent), stateStore: stateStore);
 
-        await coordinator.PrepareAsync(await CreateNinoRequest(), null, permitSourceUpdate: true, CancellationToken.None);
+        var result = await coordinator.PrepareAsync(await CreateNinoRequest(), null, permitSourceUpdate: true, CancellationToken.None);
 
         var published = await DataSetSourceFileStore.ComputeFileInfoAsync(Path.Combine(temporaryRoot, "Nino34", "nino34.long.anom.data.txt"), CancellationToken.None);
         var state = await stateStore.GetAsync("NINO34/NINO34.LONG.ANOM.DATA.TXT", CancellationToken.None);
+        Assert.AreEqual(published.Sha256, result.SourceHashes!.Values.Single());
         Assert.AreEqual(published.Sha256, state!.Sha256);
         Assert.AreEqual(published.Length, state.Length);
     }

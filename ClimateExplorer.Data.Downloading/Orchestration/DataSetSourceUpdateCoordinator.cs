@@ -101,7 +101,8 @@ public sealed class DataSetSourceUpdateCoordinator(
             return new DataSetSourcePreparationResult(
                 DataSetSourcePreparationOutcome.UseCached,
                 DataSetRetrievalDate.OldestFor(currentStates),
-                OldestLatestRecordDate(currentStates));
+                OldestLatestRecordDate(currentStates),
+                HashesByPath(currentStates));
         }
 
         if (currentStates == null && permitSourceUpdate && IsBackingOff(assets))
@@ -153,7 +154,8 @@ public sealed class DataSetSourceUpdateCoordinator(
         return new DataSetSourcePreparationResult(
             DataSetSourcePreparationOutcome.Rebuild,
             DataSetRetrievalDate.OldestFor(refreshedStates),
-            OldestLatestRecordDate(refreshedStates));
+            OldestLatestRecordDate(refreshedStates),
+            HashesByPath(refreshedStates));
     }
 
     public async Task<IReadOnlyList<DataSetSourceState>?> EnsureCurrentAsync(
@@ -187,6 +189,11 @@ public sealed class DataSetSourceUpdateCoordinator(
         return states.Count == 0 || states.Any(x => x.LatestRecordDate == null)
             ? null
             : states.Min(x => x.LatestRecordDate);
+    }
+
+    private static Dictionary<string, string> HashesByPath(IReadOnlyList<DataSetSourceState> states)
+    {
+        return states.ToDictionary(x => x.RelativePath, x => x.Sha256, StringComparer.OrdinalIgnoreCase);
     }
 
     private bool IsRecentlyPublished(DataSetSourceState state)
