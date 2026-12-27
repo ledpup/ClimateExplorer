@@ -25,13 +25,13 @@ public partial class LocationDashboard
     private const string NoValue = "—";
 
     private const string WarmingAnomalyDescription =
-        "How much warmer the last 30 years have been than the first half of the location's records, on average.";
+        "The last 30 years of temperature data compared to the first half of the location's records.";
 
     private const string PrecipitationAnomalyDescription =
-        "How much wetter or drier the last 30 years have been than the first half of the location's records, as an average yearly total.";
+        "The last 30 years of precipitation data compared to the first half of the location's records.";
 
     private const string TrendScoreTooltip =
-        "<p>How fast the location has warmed since 1961, compared with every other location, from 0 (slowest) to 9 (fastest).</p>"
+        "<p>The warming trend since 1961, compared with every other location, from 0 (slowest) to 9 (fastest).</p>"
         + "<p>Click for more information.</p>";
 
     private SidePanel? climateRecordsSidePanel;
