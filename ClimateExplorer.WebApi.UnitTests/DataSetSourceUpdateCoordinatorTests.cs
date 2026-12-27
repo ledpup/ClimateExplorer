@@ -63,10 +63,11 @@ public sealed class DataSetSourceUpdateCoordinatorTests
         var stateStore = new MemoryStateStore();
         var coordinator = CreateCoordinator(new StubDownloader(ValidNinoContent), stateStore: stateStore);
 
-        await coordinator.PrepareAsync(await CreateNinoRequest(), null, permitSourceUpdate: true, CancellationToken.None);
+        var result = await coordinator.PrepareAsync(await CreateNinoRequest(), null, permitSourceUpdate: true, CancellationToken.None);
 
         var published = await DataSetSourceFileStore.ComputeFileInfoAsync(Path.Combine(temporaryRoot, "Nino34", "nino34.long.anom.data.txt"), CancellationToken.None);
         var state = await stateStore.GetAsync("NINO34/NINO34.LONG.ANOM.DATA.TXT", CancellationToken.None);
+        Assert.AreEqual(published.Sha256, result.SourceHashes!.Values.Single());
         Assert.AreEqual(published.Sha256, state!.Sha256);
         Assert.AreEqual(published.Length, state.Length);
     }
@@ -174,6 +175,73 @@ public sealed class DataSetSourceUpdateCoordinatorTests
         var result = await coordinator.PrepareAsync(await CreateNinoRequest(), new DataSet(), permitSourceUpdate: true, CancellationToken.None);
 
         Assert.AreEqual(DataSetSourcePreparationOutcome.RefreshFailed, result.Outcome);
+        Assert.AreEqual(1, downloader.CallCount);
+    }
+
+    [TestMethod]
+    public async Task PrepareAsync_DownloadFinishesAfterRefreshTimeout_NextRequestUsesItWithoutDownloadingAgain()
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var downloader = new StubDownloader(ValidNinoContent, gate: gate.Task);
+        var lockProvider = new DataSetAssetLockProvider();
+        var coordinator = CreateCoordinator(downloader, lockProvider, TimeSpan.FromMilliseconds(100));
+        var request = await CreateNinoRequest();
+
+        var timedOut = await coordinator.PrepareAsync(request, new DataSet(), permitSourceUpdate: true, CancellationToken.None);
+        var whileDownloading = await coordinator.PrepareAsync(request, new DataSet(), permitSourceUpdate: true, CancellationToken.None);
+        gate.SetResult();
+        await WaitForDownloadToFinish(lockProvider);
+        var afterDownload = await coordinator.PrepareAsync(request, new DataSet(), permitSourceUpdate: true, CancellationToken.None);
+
+        Assert.AreEqual(DataSetSourcePreparationOutcome.RefreshFailed, timedOut.Outcome);
+        Assert.AreEqual(DataSetSourcePreparationOutcome.RefreshFailed, whileDownloading.Outcome);
+        Assert.AreEqual(DataSetSourcePreparationOutcome.Rebuild, afterDownload.Outcome);
+        Assert.AreEqual(1, downloader.CallCount);
+        Assert.AreEqual(ValidNinoContent, await File.ReadAllTextAsync(Path.Combine(temporaryRoot, "Nino34", "nino34.long.anom.data.txt")));
+    }
+
+    [TestMethod]
+    public async Task PrepareAsync_DownloadFailsAfterRefreshTimeout_BacksOffFromTheFailure()
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var downloader = new StubDownloader("not a valid dataset", gate: gate.Task);
+        var lockProvider = new DataSetAssetLockProvider();
+        var timeProvider = new FixedTimeProvider(Now);
+        var coordinator = CreateCoordinator(downloader, lockProvider, TimeSpan.FromMilliseconds(100), timeProvider);
+        var request = await CreateNinoRequest();
+
+        await coordinator.PrepareAsync(request, new DataSet(), permitSourceUpdate: true, CancellationToken.None);
+        timeProvider.Now = Now.AddMinutes(4);
+        gate.SetResult();
+        await WaitForDownloadToFinish(lockProvider);
+        timeProvider.Now = Now.Add(DataSetSourceUpdateCoordinator.RefreshFailureBackoff);
+        await coordinator.PrepareAsync(request, new DataSet(), permitSourceUpdate: true, CancellationToken.None);
+        Assert.AreEqual(1, downloader.CallCount);
+
+        timeProvider.Now = Now.AddMinutes(4).Add(DataSetSourceUpdateCoordinator.RefreshFailureBackoff);
+        await coordinator.PrepareAsync(request, new DataSet(), permitSourceUpdate: true, CancellationToken.None);
+        Assert.AreEqual(2, downloader.CallCount);
+    }
+
+    [TestMethod]
+    public async Task PrepareAsync_CallerCancelsDuringDownload_DownloadStillFinishes()
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var downloader = new StubDownloader(ValidNinoContent, gate: gate.Task);
+        var lockProvider = new DataSetAssetLockProvider();
+        var coordinator = CreateCoordinator(downloader, lockProvider);
+        var request = await CreateNinoRequest();
+        using var cancellation = new CancellationTokenSource();
+
+        var abandoned = coordinator.PrepareAsync(request, new DataSet(), permitSourceUpdate: true, cancellation.Token);
+        await downloader.Started;
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => abandoned);
+        gate.SetResult();
+        await WaitForDownloadToFinish(lockProvider);
+        var result = await coordinator.PrepareAsync(request, new DataSet(), permitSourceUpdate: true, CancellationToken.None);
+
+        Assert.AreEqual(DataSetSourcePreparationOutcome.Rebuild, result.Outcome);
         Assert.AreEqual(1, downloader.CallCount);
     }
 
@@ -309,6 +377,14 @@ public sealed class DataSetSourceUpdateCoordinatorTests
         Assert.IsNull(lease);
     }
 
+    /// <summary>A background download holds its asset's lock until it has finished, successfully or not.</summary>
+    private static async Task WaitForDownloadToFinish(DataSetAssetLockProvider lockProvider)
+    {
+        var lease = await lockProvider.TryAcquireAsync("NINO34/NINO34.LONG.ANOM.DATA.TXT", TimeSpan.FromSeconds(30), CancellationToken.None);
+        Assert.IsNotNull(lease);
+        await lease.DisposeAsync();
+    }
+
     private DataSetSourceUpdateCoordinator CreateCoordinator(
         IDataSetDownloader downloader,
         DataSetAssetLockProvider? lockProvider = null,
@@ -411,9 +487,12 @@ public sealed class DataSetSourceUpdateCoordinatorTests
 
     private const string ValidNinoContent = "2025 1.0 1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2.0 2.1";
 
-    private sealed class StubDownloader(string content, TimeSpan? delay = null, string key = "direct-http") : IDataSetDownloader
+    private sealed class StubDownloader(string content, TimeSpan? delay = null, string key = "direct-http", Task? gate = null) : IDataSetDownloader
     {
+        private readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int callCount;
+
+        public Task Started => started.Task;
 
         public string Key => key;
 
@@ -425,6 +504,12 @@ public sealed class DataSetSourceUpdateCoordinatorTests
             CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref callCount);
+            started.TrySetResult();
+            if (gate != null)
+            {
+                await gate.WaitAsync(cancellationToken);
+            }
+
             if (delay.HasValue)
             {
                 await Task.Delay(delay.Value, cancellationToken);

@@ -27,7 +27,8 @@ public sealed class DataSetSourceUpdateCoordinator(
     /// How long <see cref="PrepareAsync"/> spends bringing sources current - waiting on another request's
     /// download of the same asset included - before giving up and falling back to the existing source. Kept
     /// well under the web client's 100 second <c>HttpClient.Timeout</c> so a slow upstream (e.g. BOM) surfaces
-    /// as a RefreshFailed response rather than the client abandoning the request outright.
+    /// as a RefreshFailed response rather than the client abandoning the request outright. A download already
+    /// under way isn't abandoned with the request: see <see cref="BackgroundDownloadLimit"/>.
     /// </summary>
     public static readonly TimeSpan DefaultOnRequestRefreshTimeout = TimeSpan.FromSeconds(30);
 
@@ -37,6 +38,13 @@ public sealed class DataSetSourceUpdateCoordinator(
     /// <see cref="DefaultOnRequestRefreshTimeout"/>.
     /// </summary>
     public static readonly TimeSpan RefreshFailureBackoff = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// How long an on-request download may run in total. It carries on after the request that started it has given
+    /// up or gone away, so a source that is slow to respond (gml.noaa.gov) is current for a later request rather
+    /// than being abandoned part way every time.
+    /// </summary>
+    public static readonly TimeSpan BackgroundDownloadLimit = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// How long after publishing a source this instance trusts its own record of it without re-reading the file.
@@ -101,7 +109,8 @@ public sealed class DataSetSourceUpdateCoordinator(
             return new DataSetSourcePreparationResult(
                 DataSetSourcePreparationOutcome.UseCached,
                 DataSetRetrievalDate.OldestFor(currentStates),
-                OldestLatestRecordDate(currentStates));
+                OldestLatestRecordDate(currentStates),
+                HashesByPath(currentStates));
         }
 
         if (currentStates == null && permitSourceUpdate && IsBackingOff(assets))
@@ -112,6 +121,8 @@ public sealed class DataSetSourceUpdateCoordinator(
             return new DataSetSourcePreparationResult(DataSetSourcePreparationOutcome.RefreshFailed);
         }
 
+        var onRequestDownload = new OnRequestDownload();
+
         // Only the caller's own cancellation propagates. Hitting the refresh timeout cancels the linked token,
         // which RefreshAsync and GetCurrentStateAsync rethrow, and is treated here as an ordinary refresh failure.
         IReadOnlyList<DataSetSourceState>? refreshedStates;
@@ -120,14 +131,15 @@ public sealed class DataSetSourceUpdateCoordinator(
             refreshTimeout.CancelAfter(onRequestRefreshTimeout);
             try
             {
-                refreshedStates = await EnsureCurrentAsync(assets, forceRefresh: false, permitSourceUpdate, refreshTimeout.Token);
+                refreshedStates = await EnsureCurrentAsync(assets, forceRefresh: false, permitSourceUpdate, onRequestDownload, refreshTimeout.Token);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 logger.LogWarning(
-                    "Refresh of assets [{AssetKeys}] did not complete within {Timeout}",
+                    "Refresh of assets [{AssetKeys}] did not complete within {Timeout}; download continuing in the background: {DownloadContinuing}",
                     string.Join(", ", assets.Select(x => x.AssetKey)),
-                    onRequestRefreshTimeout);
+                    onRequestRefreshTimeout,
+                    onRequestDownload.Task != null);
                 refreshedStates = null;
             }
         }
@@ -141,6 +153,11 @@ public sealed class DataSetSourceUpdateCoordinator(
                 {
                     refreshFailedUntil[asset.AssetKey] = retryAfter;
                 }
+
+                if (onRequestDownload.Task != null)
+                {
+                    _ = ClearBackoffOnceDownloadedAsync(onRequestDownload.Task, assets);
+                }
             }
 
             logger.LogWarning(
@@ -153,33 +170,17 @@ public sealed class DataSetSourceUpdateCoordinator(
         return new DataSetSourcePreparationResult(
             DataSetSourcePreparationOutcome.Rebuild,
             DataSetRetrievalDate.OldestFor(refreshedStates),
-            OldestLatestRecordDate(refreshedStates));
+            OldestLatestRecordDate(refreshedStates),
+            HashesByPath(refreshedStates));
     }
 
-    public async Task<IReadOnlyList<DataSetSourceState>?> EnsureCurrentAsync(
+    public Task<IReadOnlyList<DataSetSourceState>?> EnsureCurrentAsync(
         IReadOnlyList<DataSetDownloadRequest> assets,
         bool forceRefresh,
         bool permitSourceUpdate,
         CancellationToken cancellationToken)
     {
-        var states = new List<DataSetSourceState>();
-        foreach (var asset in assets)
-        {
-            var state = forceRefresh ? null : await GetCurrentStateAsync(asset, cancellationToken);
-            if (state == null)
-            {
-                state = await RefreshAsync(asset, forceRefresh, permitSourceUpdate, cancellationToken);
-            }
-
-            if (state == null)
-            {
-                return null;
-            }
-
-            states.Add(state);
-        }
-
-        return states;
+        return EnsureCurrentAsync(assets, forceRefresh, permitSourceUpdate, onRequestDownload: null, cancellationToken);
     }
 
     private static DateOnly? OldestLatestRecordDate(IReadOnlyList<DataSetSourceState> states)
@@ -187,6 +188,28 @@ public sealed class DataSetSourceUpdateCoordinator(
         return states.Count == 0 || states.Any(x => x.LatestRecordDate == null)
             ? null
             : states.Min(x => x.LatestRecordDate);
+    }
+
+    private static Dictionary<string, string> HashesByPath(IReadOnlyList<DataSetSourceState> states)
+    {
+        return states.ToDictionary(x => x.RelativePath, x => x.Sha256, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Lets the next request for these assets proceed straight away if the download its predecessor stopped waiting
+    /// for succeeds, rather than holding any other asset of the request back for the rest of the backoff.
+    /// </summary>
+    private async Task ClearBackoffOnceDownloadedAsync(
+        Task<DataSetSourceState?> download,
+        IReadOnlyList<DataSetDownloadRequest> assets)
+    {
+        if (await download != null)
+        {
+            foreach (var asset in assets)
+            {
+                refreshFailedUntil.TryRemove(asset.AssetKey, out _);
+            }
+        }
     }
 
     private bool IsRecentlyPublished(DataSetSourceState state)
@@ -200,6 +223,37 @@ public sealed class DataSetSourceUpdateCoordinator(
     {
         var now = timeProvider.GetUtcNow();
         return assets.Any(x => refreshFailedUntil.TryGetValue(x.AssetKey, out var retryAfter) && retryAfter > now);
+    }
+
+    /// <summary>
+    /// Brings each asset current in turn. With an <paramref name="onRequestDownload"/>, cancelling only stops the
+    /// wait for a download that has started; without one it stops the download itself.
+    /// </summary>
+    private async Task<IReadOnlyList<DataSetSourceState>?> EnsureCurrentAsync(
+        IReadOnlyList<DataSetDownloadRequest> assets,
+        bool forceRefresh,
+        bool permitSourceUpdate,
+        OnRequestDownload? onRequestDownload,
+        CancellationToken cancellationToken)
+    {
+        var states = new List<DataSetSourceState>();
+        foreach (var asset in assets)
+        {
+            var state = forceRefresh ? null : await GetCurrentStateAsync(asset, cancellationToken);
+            if (state == null)
+            {
+                state = await RefreshAsync(asset, forceRefresh, permitSourceUpdate, onRequestDownload, cancellationToken);
+            }
+
+            if (state == null)
+            {
+                return null;
+            }
+
+            states.Add(state);
+        }
+
+        return states;
     }
 
     private async Task<IReadOnlyList<DataSetSourceState>?> GetCurrentStatesAsync(
@@ -261,6 +315,7 @@ public sealed class DataSetSourceUpdateCoordinator(
         DataSetDownloadRequest asset,
         bool forceRefresh,
         bool permitSourceUpdate,
+        OnRequestDownload? onRequestDownload,
         CancellationToken cancellationToken)
     {
         if (!permitSourceUpdate)
@@ -268,22 +323,78 @@ public sealed class DataSetSourceUpdateCoordinator(
             return null;
         }
 
-        await using var lease = await lockProvider.AcquireAsync(asset.AssetKey, cancellationToken);
-        if (!forceRefresh)
+        var lease = await lockProvider.AcquireAsync(asset.AssetKey, cancellationToken);
+        var leaseHandedOver = false;
+        try
         {
-            var stateAfterLock = await GetCurrentStateAsync(asset, cancellationToken);
-            if (stateAfterLock != null)
+            if (!forceRefresh)
             {
-                return stateAfterLock;
+                var stateAfterLock = await GetCurrentStateAsync(asset, cancellationToken);
+                if (stateAfterLock != null)
+                {
+                    return stateAfterLock;
+                }
+
+                var adoptedState = await TryAdoptPublishedSourceAsync(asset, cancellationToken);
+                if (adoptedState != null)
+                {
+                    return adoptedState;
+                }
             }
 
-            var adoptedState = await TryAdoptPublishedSourceAsync(asset, cancellationToken);
-            if (adoptedState != null)
+            if (onRequestDownload == null)
             {
-                return adoptedState;
+                return await DownloadAndPublishAsync(asset, cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            leaseHandedOver = true;
+            onRequestDownload.Task = DownloadInBackgroundAsync(asset, lease);
+            var state = await onRequestDownload.Task.WaitAsync(cancellationToken);
+            onRequestDownload.Task = null;
+            return state;
+        }
+        finally
+        {
+            if (!leaseHandedOver)
+            {
+                await lease.DisposeAsync();
             }
         }
+    }
 
+    /// <summary>
+    /// Downloads independently of the request that started it, holding the asset's lock until finished so no other
+    /// request downloads the same asset meanwhile. Never throws, because there may be nobody left to observe it.
+    /// </summary>
+    private async Task<DataSetSourceState?> DownloadInBackgroundAsync(DataSetDownloadRequest asset, IAsyncDisposable lease)
+    {
+        await using (lease)
+        {
+            using var limit = new CancellationTokenSource(BackgroundDownloadLimit);
+            DataSetSourceState? state = null;
+            try
+            {
+                state = await DownloadAndPublishAsync(asset, limit.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                logger.LogWarning("Download of dataset source {AssetKey} abandoned after {Limit}", asset.AssetKey, BackgroundDownloadLimit);
+            }
+
+            if (state == null)
+            {
+                refreshFailedUntil[asset.AssetKey] = timeProvider.GetUtcNow().Add(RefreshFailureBackoff);
+            }
+
+            return state;
+        }
+    }
+
+    private async Task<DataSetSourceState?> DownloadAndPublishAsync(
+        DataSetDownloadRequest asset,
+        CancellationToken cancellationToken)
+    {
         if (!downloaders.TryGetValue(asset.DownloaderKey, out var downloader))
         {
             logger.LogWarning("No downloader registered for key {DownloaderKey}, asset {AssetKey}", asset.DownloaderKey, asset.AssetKey);
@@ -402,5 +513,11 @@ public sealed class DataSetSourceUpdateCoordinator(
             logger.LogWarning(ex, "Failed to adopt published dataset source {AssetKey}; downloading instead", asset.AssetKey);
             return null;
         }
+    }
+
+    /// <summary>The download a request is waiting on, which carries on if the request stops waiting.</summary>
+    private sealed class OnRequestDownload
+    {
+        public Task<DataSetSourceState?>? Task { get; set; }
     }
 }

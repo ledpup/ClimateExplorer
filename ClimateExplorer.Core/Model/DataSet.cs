@@ -133,6 +133,12 @@ public class DataSet : ICachedData
 
     public DateTimeOffset? RetrievedDate { get; set; }
 
+    /// <summary>
+    /// Identifies the content of the downloaded source files this was built from, so a cached copy can be checked
+    /// against the current files. Null when unverified or when no source file is downloaded automatically.
+    /// </summary>
+    public string? SourceFingerprint { get; set; }
+
     public override string ToString()
     {
         return $"{DataType} | {DataAdjustment} | {BinGranularity} | {GeographicalEntity} | {DataRecords.Count()}";

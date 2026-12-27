@@ -1,9 +1,12 @@
 namespace ClimateExplorer.WebApi.UnitTests;
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,6 +23,8 @@ using static ClimateExplorer.Core.Enums;
 [TestClass]
 public sealed class DataSetEndpointSourceUpdateTests
 {
+    private const string NinoRelativePath = @"Nino34\nino34.long.anom.data.txt";
+
     [TestMethod]
     public async Task PostDataSets_FreshCachedResponse_ReturnsExistingCachedData()
     {
@@ -133,6 +138,138 @@ public sealed class DataSetEndpointSourceUpdateTests
         Assert.IsFalse(outcome.RefreshFailed);
     }
 
+    [TestMethod]
+    public async Task PostDataSetsCore_ReadsCurrentSource_CachesWithFingerprintAndReusesIt()
+    {
+        var body = await CreateNinoRequest();
+        var cache = new MemoryCache();
+        var hashes = new Dictionary<string, string> { [NinoRelativePath] = await GetNinoHash() };
+        var rebuild = new DataSetSourcePreparationResult(DataSetSourcePreparationOutcome.Rebuild, DateTimeOffset.UtcNow, SourceHashes: hashes);
+
+        var built = await DataSetEndpoints.PostDataSetsCore(body, CreateServices(cache, new StubSourceUpdateCoordinator(rebuild)));
+        var reused = await DataSetEndpoints.PostDataSetsCore(
+            body,
+            CreateServices(cache, new StubSourceUpdateCoordinator(rebuild with { Outcome = DataSetSourcePreparationOutcome.UseCached })));
+
+        Assert.IsFalse(built.RefreshFailed);
+        Assert.AreEqual(rebuild.SourceFingerprint, built.DataSet.SourceFingerprint);
+        Assert.AreSame(built.DataSet, reused.DataSet);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("fingerprint of the replaced file")]
+    public async Task PostDataSetsCore_FreshCachedResponseNotBuiltFromCurrentSource_Rebuilds(string? cachedFingerprint)
+    {
+        var body = await CreateNinoRequest();
+        var cache = new MemoryCache();
+        await cache.Put(GetCacheKey(body), new DataSet { RetrievedDate = DateTimeOffset.UtcNow, SourceFingerprint = cachedFingerprint });
+        var hashes = new Dictionary<string, string> { [NinoRelativePath] = await GetNinoHash() };
+        var preparation = new DataSetSourcePreparationResult(DataSetSourcePreparationOutcome.UseCached, DateTimeOffset.UtcNow, SourceHashes: hashes);
+
+        var outcome = await DataSetEndpoints.PostDataSetsCore(body, CreateServices(cache, new StubSourceUpdateCoordinator(preparation)));
+
+        Assert.IsGreaterThan(0, outcome.DataSet.DataRecords.Count);
+        Assert.AreSame(outcome.DataSet, await cache.Get<DataSet>(GetCacheKey(body)));
+    }
+
+    [TestMethod]
+    public async Task PostDataSetsCore_SourceKeepsReturningReplacedFile_ReturnsItWithoutCaching()
+    {
+        // The hash is of a newer download than the file on disk, as when shared storage still returns the old file.
+        var body = await CreateNinoRequest();
+        var cache = new MemoryCache();
+        var hashes = new Dictionary<string, string> { [NinoRelativePath] = new string('A', 64) };
+        var preparation = new DataSetSourcePreparationResult(DataSetSourcePreparationOutcome.Rebuild, DateTimeOffset.UtcNow, SourceHashes: hashes);
+        var services = CreateServices(cache, new StubSourceUpdateCoordinator(preparation));
+        services.SourceReadRetryDelays = [TimeSpan.Zero, TimeSpan.Zero];
+
+        var outcome = await DataSetEndpoints.PostDataSetsCore(body, services);
+
+        Assert.IsGreaterThan(0, outcome.DataSet.DataRecords.Count);
+        Assert.IsTrue(outcome.RefreshFailed);
+        Assert.IsNull(outcome.DataSet.RetrievedDate);
+        Assert.IsNull(await cache.Get<DataSet>(GetCacheKey(body)));
+    }
+
+    [TestMethod]
+    public async Task PostDataSetsCore_SourceReturnsReplacedFileThenCurrentOne_CachesCurrentData()
+    {
+        var body = await CreateNinoRequest();
+        var cache = new MemoryCache();
+        var currentHash = await GetNinoHash();
+
+        // The file on disk stays put; the expected hash is what changes, so the first read looks like the replaced
+        // file and the second like the current one. Rewriting the file could break tests reading it in parallel.
+        var hashes = new Dictionary<string, string> { [NinoRelativePath] = new string('A', 64) };
+        var preparation = new DataSetSourcePreparationResult(DataSetSourcePreparationOutcome.Rebuild, DateTimeOffset.UtcNow, SourceHashes: hashes);
+        var services = CreateServices(cache, new StubSourceUpdateCoordinator(preparation));
+        services.SourceReadRetryDelays = new ActBeforeRetry(() => hashes[NinoRelativePath] = currentHash);
+
+        var outcome = await DataSetEndpoints.PostDataSetsCore(body, services);
+
+        Assert.AreEqual(currentHash, hashes[NinoRelativePath], "Expected a retry.");
+        Assert.IsFalse(outcome.RefreshFailed);
+        Assert.AreEqual(preparation.SourceFingerprint, outcome.DataSet.SourceFingerprint);
+        Assert.AreSame(outcome.DataSet, await cache.Get<DataSet>(GetCacheKey(body)));
+    }
+
+    /// <summary>
+    /// A build must read every file its request resolves to, at the same relative path, or its response would never
+    /// count as current: it would be retried and left uncached on every request.
+    /// </summary>
+    [TestMethod]
+    public async Task PostDataSetsCore_EveryManagedMeasurement_ReadsTheFilesItResolvesTo()
+    {
+        var resolver = new DataSetSourceAssetResolver();
+        var failures = new List<string>();
+        var checkedCount = 0;
+        foreach (var definition in await DataSetDefinition.GetDataSetDefinitions())
+        {
+            foreach (var measurement in definition.MeasurementDefinitions!)
+            {
+                var body = await CreateNinoRequest();
+                body.SeriesSpecifications =
+                [
+                    new SeriesSpecification
+                    {
+                        DataSetDefinitionId = definition.Id,
+                        DataType = measurement.DataType,
+                        DataAdjustment = measurement.DataAdjustment,
+                        DataResolution = measurement.DataResolution,
+                        LocationId = definition.DataLocationMapping!.LocationIdToDataFileMappings.Keys.First(),
+                    },
+                ];
+                body.BinningRule = BinGranularities.ByYear;
+                var assets = await resolver.ResolveAsync(body, CancellationToken.None);
+                if (assets.Count == 0 || assets.Any(x => !File.Exists(Path.Combine("Datasets", x.RelativePath))))
+                {
+                    continue;
+                }
+
+                var hashes = assets.ToDictionary(
+                    x => x.RelativePath,
+                    x => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine("Datasets", x.RelativePath)))));
+                var preparation = new DataSetSourcePreparationResult(DataSetSourcePreparationOutcome.Rebuild, DateTimeOffset.UtcNow, SourceHashes: hashes);
+                var services = CreateServices(new MemoryCache(), new StubSourceUpdateCoordinator(preparation));
+                services.SourceReadRetryDelays = [];
+                checkedCount++;
+                if ((await DataSetEndpoints.PostDataSetsCore(body, services)).RefreshFailed)
+                {
+                    failures.Add($"{definition.ShortName} {measurement.DataType} {measurement.DataResolution}");
+                }
+            }
+        }
+
+        Assert.IsGreaterThan(10, checkedCount);
+        Assert.IsEmpty(failures, string.Join(", ", failures));
+    }
+
+    private static async Task<string> GetNinoHash()
+    {
+        return Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine("Datasets", NinoRelativePath))));
+    }
+
     private static PostDataSetsRequestBody CreateMinimalRequest()
     {
         return new PostDataSetsRequestBody
@@ -198,6 +335,25 @@ public sealed class DataSetEndpointSourceUpdateTests
             CallCount++;
             return Task.FromResult(result);
         }
+    }
+
+    /// <summary>Allows one retry, running an action before it.</summary>
+    private sealed class ActBeforeRetry(Action act) : IReadOnlyList<TimeSpan>
+    {
+        public int Count => 1;
+
+        public TimeSpan this[int index]
+        {
+            get
+            {
+                act();
+                return TimeSpan.Zero;
+            }
+        }
+
+        public IEnumerator<TimeSpan> GetEnumerator() => Enumerable.Repeat(TimeSpan.Zero, Count).GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private sealed class MemoryCache : ICache

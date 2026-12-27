@@ -1,11 +1,13 @@
 namespace ClimateExplorer.WebApi;
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using ClimateExplorer.Core.DataPreparation;
+using ClimateExplorer.Core.InputOutput;
 using ClimateExplorer.Core.Model;
 using ClimateExplorer.Core.ViewModel;
 using ClimateExplorer.Data.Downloading.Models;
@@ -38,7 +40,13 @@ internal static class DataSetEndpoints
         var sourcePreparation = await services.DataSetSourceUpdateCoordinator.PrepareAsync(body, result, permitSourceDownload, cancellationToken);
         var refreshFailed = sourcePreparation.Outcome == DataSetSourcePreparationOutcome.RefreshFailed;
 
-        if (result != null && sourcePreparation.Outcome is DataSetSourcePreparationOutcome.UseCached or DataSetSourcePreparationOutcome.RefreshFailed)
+        // A recent cached response isn't necessarily built from the current source: a build just after a refresh has
+        // read the replaced file and been cached with the refresh's date (Mauna Loa CO2, 2026-12-21).
+        var cachedMatchesSource = sourcePreparation.SourceHashes == null ||
+            result?.SourceFingerprint == sourcePreparation.SourceFingerprint;
+
+        if (result != null &&
+            (refreshFailed || (sourcePreparation.Outcome == DataSetSourcePreparationOutcome.UseCached && cachedMatchesSource)))
         {
             if (refreshFailed)
             {
@@ -53,13 +61,22 @@ internal static class DataSetEndpoints
             services.Logger.LogWarning("PostDataSets has no cached response and refresh failed; building from the existing published source file");
         }
 
-        var dsb = new DataSetBuilder();
-
-        var series = await dsb.BuildDataSet(body);
-        var retrievedDate = refreshFailed
+        var (series, readCurrentSource) = await BuildFromCurrentSource(body, services, sourcePreparation.SourceHashes, cancellationToken);
+        var retrievedDate = refreshFailed || !readCurrentSource
             ? null
             : sourcePreparation.RetrievedDate;
         var returnDataSet = await BuildResponseDataSet(body, series, retrievedDate);
+
+        if (!readCurrentSource)
+        {
+            // Usable, but older than what was downloaded. Not caching it lets the next request read the file again.
+            services.Logger.LogWarning(
+                "Source files [{SourceFiles}] still didn't return their current content after retrying; returning the response without caching it",
+                string.Join(", ", sourcePreparation.SourceHashes!.Keys));
+            return new DataSetRetrievalOutcome(returnDataSet, RefreshFailed: true);
+        }
+
+        returnDataSet.SourceFingerprint = sourcePreparation.SourceFingerprint;
 
         // If the BinningRule is ByYearAndDay (or ByDayOnly filtered to a specific year) then there is little
         // to gain by caching the data because we haven't done any aggregation. Therefore, return early, before the cache step
@@ -114,5 +131,35 @@ internal static class DataSetEndpoints
                 SourceMetadata = sourceMetadata,
                 RetrievedDate = retrievedDate,
             };
+    }
+
+    /// <summary>
+    /// Builds the series, reading again after a short wait while any source file returns something other than its
+    /// current content. The result's flag is false if that was still so on the last attempt.
+    /// </summary>
+    private static async Task<(DataSetBuilder.BuildDataSetResult Series, bool ReadCurrentSource)> BuildFromCurrentSource(
+        PostDataSetsRequestBody body,
+        ClimateExplorerApiServices services,
+        IReadOnlyDictionary<string, string> sourceHashes,
+        CancellationToken cancellationToken)
+    {
+        var dsb = new DataSetBuilder();
+        if (sourceHashes == null)
+        {
+            return (await dsb.BuildDataSet(body), true);
+        }
+
+        for (var attempt = 0; ; attempt++)
+        {
+            using var readLog = SourceFileReadLog.Start();
+            var series = await dsb.BuildDataSet(body);
+            var readCurrentSource = readLog.Matches(sourceHashes);
+            if (readCurrentSource || attempt == services.SourceReadRetryDelays.Count)
+            {
+                return (series, readCurrentSource);
+            }
+
+            await Task.Delay(services.SourceReadRetryDelays[attempt], cancellationToken);
+        }
     }
 }

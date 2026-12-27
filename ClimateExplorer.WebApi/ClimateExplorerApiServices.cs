@@ -1,5 +1,6 @@
 namespace ClimateExplorer.WebApi;
 
+using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using ClimateExplorer.Core.Model;
@@ -43,6 +44,18 @@ public sealed class ClimateExplorerApiServices(
     internal IDataSetSourceUpdateCoordinator DataSetSourceUpdateCoordinator { get; private set; } = null!;
 
     internal ILogger<ClimateExplorerApiServices> Logger { get; private set; } = NullLogger<ClimateExplorerApiServices>.Instance;
+
+    /// <summary>
+    /// How long to wait before each further attempt at reading a source file that returned something other than its
+    /// current content. App Service's shared storage can return the replaced file for a few seconds after a refresh.
+    /// </summary>
+    internal IReadOnlyList<TimeSpan> SourceReadRetryDelays { get; set; } =
+    [
+        TimeSpan.FromMilliseconds(250),
+        TimeSpan.FromMilliseconds(500),
+        TimeSpan.FromSeconds(1),
+        TimeSpan.FromSeconds(2),
+    ];
 
     /// <summary>
     /// The long-term cache's "Locations" entry, kept in memory. The file is several MB and every location lookup
