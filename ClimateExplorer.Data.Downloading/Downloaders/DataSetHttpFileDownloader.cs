@@ -3,14 +3,17 @@ namespace ClimateExplorer.Data.Downloading.Downloaders;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
 
-public sealed class DataSetHttpFileDownloader(HttpClient httpClient, ILogger<DataSetHttpFileDownloader>? logger = null)
+public sealed class DataSetHttpFileDownloader(
+    HttpClient httpClient,
+    ILogger<DataSetHttpFileDownloader>? logger = null,
+    TimeSpan? retryDelay = null)
 {
     private const long MaximumDownloadBytes = 100 * 1024 * 1024;
 
     // Mid-transfer connection drops (e.g. "response ended prematurely") are common on large (~40MB) downloads
     // over flaky links, and otherwise abort the whole batch run after minutes of silent, invisible progress.
     private const int MaxAttempts = 3;
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan DefaultRetryDelay = TimeSpan.FromSeconds(15);
 
     // HttpClient.Timeout only bounds the time to receive headers when using HttpCompletionOption.ResponseHeadersRead
     // - it does NOT cover the subsequent body read, which is where a stalled/crawling transfer actually hangs.
@@ -21,6 +24,7 @@ public sealed class DataSetHttpFileDownloader(HttpClient httpClient, ILogger<Dat
 
     private readonly HttpClient httpClient = httpClient;
     private readonly ILogger<DataSetHttpFileDownloader>? logger = logger;
+    private readonly TimeSpan retryDelay = retryDelay ?? DefaultRetryDelay;
 
     public async Task DownloadAsync(string url, string destinationPath, CancellationToken cancellationToken)
     {
@@ -39,13 +43,13 @@ public sealed class DataSetHttpFileDownloader(HttpClient httpClient, ILogger<Dat
             {
                 throw;
             }
-            catch (Exception ex) when (attempt < MaxAttempts && (ex is IOException or OperationCanceledException))
+            catch (Exception ex) when (attempt < MaxAttempts && IsTransient(ex))
             {
                 // A dropped connection mid-transfer (IOException, e.g. HttpIOException "response ended prematurely")
-                // or a stalled one (OperationCanceledException from AttemptTimeout above) is transient - retry the
-                // whole download rather than failing the entire dataset refresh.
-                logger?.LogWarning(ex, "Download of {Url} failed or stalled on attempt {Attempt}/{MaxAttempts}; retrying in {RetryDelay}", url, attempt, MaxAttempts, RetryDelay);
-                await Task.Delay(RetryDelay, cancellationToken);
+                // or a stalled one (OperationCanceledException from AttemptTimeout above) is transient, as is failing to
+                // connect at all - retry the whole download rather than failing the entire dataset refresh.
+                logger?.LogWarning(ex, "Download of {Url} failed or stalled on attempt {Attempt}/{MaxAttempts}; retrying in {RetryDelay}", url, attempt, MaxAttempts, retryDelay);
+                await Task.Delay(retryDelay, cancellationToken);
             }
         }
     }
@@ -89,6 +93,15 @@ public sealed class DataSetHttpFileDownloader(HttpClient httpClient, ILogger<Dat
 
         await RejectHtmlAsync(destinationPath, cancellationToken);
         return totalBytes;
+    }
+
+    /// <summary>
+    /// An <see cref="HttpRequestException"/> without a status code means no response arrived (gml.noaa.gov often
+    /// doesn't accept the connection). One with a status code is the server's answer, so isn't retried.
+    /// </summary>
+    private static bool IsTransient(Exception exception)
+    {
+        return exception is IOException or OperationCanceledException or HttpRequestException { StatusCode: null };
     }
 
     private static void RejectOversizedContent(HttpContentHeaders headers)
