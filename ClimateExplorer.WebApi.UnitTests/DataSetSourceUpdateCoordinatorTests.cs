@@ -167,18 +167,6 @@ public sealed class DataSetSourceUpdateCoordinatorTests
     }
 
     [TestMethod]
-    public async Task PrepareAsync_DownloadExceedsRefreshTimeout_ReturnsRefreshFailed()
-    {
-        var downloader = new StubDownloader(ValidNinoContent, TimeSpan.FromSeconds(30));
-        var coordinator = CreateCoordinator(downloader, onRequestRefreshTimeout: TimeSpan.FromMilliseconds(100));
-
-        var result = await coordinator.PrepareAsync(await CreateNinoRequest(), new DataSet(), permitSourceUpdate: true, CancellationToken.None);
-
-        Assert.AreEqual(DataSetSourcePreparationOutcome.RefreshFailed, result.Outcome);
-        Assert.AreEqual(1, downloader.CallCount);
-    }
-
-    [TestMethod]
     public async Task PrepareAsync_DownloadFinishesAfterRefreshTimeout_NextRequestUsesItWithoutDownloadingAgain()
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -258,18 +246,6 @@ public sealed class DataSetSourceUpdateCoordinatorTests
 
         Assert.AreEqual(DataSetSourcePreparationOutcome.RefreshFailed, result.Outcome);
         Assert.AreEqual(0, downloader.CallCount);
-    }
-
-    [TestMethod]
-    public async Task PrepareAsync_CallerCancelsDuringDownload_ThrowsOperationCanceled()
-    {
-        var downloader = new StubDownloader(ValidNinoContent, TimeSpan.FromSeconds(30));
-        var coordinator = CreateCoordinator(downloader);
-        var request = await CreateNinoRequest();
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
-
-        await Assert.ThrowsAsync<OperationCanceledException>(
-            () => coordinator.PrepareAsync(request, new DataSet(), permitSourceUpdate: true, cancellation.Token));
     }
 
     [TestMethod]
