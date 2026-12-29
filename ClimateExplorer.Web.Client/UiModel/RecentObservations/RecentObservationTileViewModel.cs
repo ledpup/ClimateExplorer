@@ -5,6 +5,7 @@ using ClimateExplorer.Core.Calculators;
 public sealed record RecentObservationTileViewModel
 {
     public RecentObservationPeriodKind PeriodKind { get; init; }
+    public MeteorologicalSeason? Season { get; init; }
     public int? PeriodOffset { get; init; }
     public DateOnly PeriodStartDate { get; init; }
     public DateOnly PeriodEndDate { get; init; }

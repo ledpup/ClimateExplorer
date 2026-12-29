@@ -75,6 +75,24 @@ public class RecentObservationsServiceTests
             },
             previousSeasons.Select(x => x.PeriodTitle).ToArray());
         CollectionAssert.AreEqual(Enumerable.Range(1, 3).ToArray(), previousSeasons.Select(x => x.PeriodOffset!.Value).ToArray());
+        CollectionAssert.AreEqual(
+            new MeteorologicalSeason?[] { MeteorologicalSeason.Autumn, MeteorologicalSeason.Summer, MeteorologicalSeason.Spring },
+            previousSeasons.Select(x => x.Season).ToArray());
+        Assert.IsTrue(result.Tiles.Where(x => x.PeriodKind != RecentObservationPeriodKind.Season).All(x => x.Season is null));
+    }
+
+    [TestMethod]
+    public async Task GetPrecipitationRecords_SeveralYearTiles_EachExcludesOnlyItsOwnYear()
+    {
+        var service = CreateService(recentStartDate: new DateOnly(2023, 1, 1), recentValue: date => date.Year - 2022);
+
+        var result = await service.GetPrecipitationRecords(CreateSouthernHemisphereLocation(), previousYearCount: 3);
+        var wettestOtherYears = result.Tiles
+            .Where(x => x.PeriodKind == RecentObservationPeriodKind.Year && x.PeriodOffset >= 1)
+            .Select(x => x.HistoricalMaxOccurred)
+            .ToArray();
+
+        CollectionAssert.AreEqual(new[] { "2024", "2025", "2025" }, wettestOtherYears);
     }
 
     [TestMethod]
