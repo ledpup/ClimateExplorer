@@ -7,18 +7,6 @@ using ClimateExplorer.Web.Client.UiModel.RecentObservations;
 // occurrence of the same date range (a "month", "season", etc.), matched year by year.
 public sealed partial class RecentObservationsCalculator
 {
-    private static IReadOnlyDictionary<string, HistoricalValues> GetHistoricalDistributions(
-        HistoricalDailySeries history,
-        PeriodObservation period,
-        IReadOnlyList<Metric> metrics,
-        ComparisonEndMode comparisonEndMode,
-        int minimumRankSampleSize)
-    {
-        return period.ComparisonMode == PeriodComparisonMode.DailyDate
-            ? GetHistoricalDailyDateDistributions(history, period, metrics, comparisonEndMode, minimumRankSampleSize)
-            : GetHistoricalDailyRangeDistributions(history, period, metrics, comparisonEndMode, minimumRankSampleSize);
-    }
-
     private static IReadOnlyDictionary<string, HistoricalValues> GetHistoricalDailyDateDistributions(
         HistoricalDailySeries history,
         PeriodObservation period,
@@ -51,31 +39,27 @@ public sealed partial class RecentObservationsCalculator
         return result;
     }
 
-    private static IReadOnlyDictionary<string, HistoricalValues> GetHistoricalDailyRangeDistributions(
+    // Every metric's aggregate for the equivalent of this date range in every year of the history,
+    // including the period's own year. Only the month and day of the template dates matter, so the
+    // result is the same for e.g. every full calendar year.
+    private static IReadOnlyDictionary<string, List<HistoricalPeriodValue>> BuildEquivalentPeriodValues(
         HistoricalDailySeries history,
-        PeriodObservation period,
-        IReadOnlyList<Metric> metrics,
-        ComparisonEndMode comparisonEndMode,
-        int minimumRankSampleSize)
+        DateOnly templateStart,
+        DateOnly templateEnd,
+        IReadOnlyList<Metric> metrics)
     {
         // Group the equivalent historical years once, then compute every metric's
         // aggregate inside the cached groups (single pass over the history).
         var groups = history.Records
-            .Where(x => IsWithinEquivalentRange(x.Date, period.StartDate, period.EndDate))
-            .Select(x => new
-            {
-                Record = x,
-                EquivalentPeriodYear = GetEquivalentPeriodYear(x.Date, period.StartDate, period.EndDate),
-            })
-            .Where(x => IsEquivalentComparisonYearAllowed(x.EquivalentPeriodYear, period.StartDate.Year, comparisonEndMode))
-            .GroupBy(x => x.EquivalentPeriodYear)
+            .Where(x => IsWithinEquivalentRange(x.Date, templateStart, templateEnd))
+            .GroupBy(x => GetEquivalentPeriodYear(x.Date, templateStart, templateEnd))
             .Select(group => new EquivalentPeriodGroup(
                 group.Key,
-                (int)Math.Ceiling(GetEquivalentDayCount(group.Key, period.StartDate, period.EndDate) * MinimumHistoricalCoverage),
-                [.. group.Select(x => x.Record)]))
+                (int)Math.Ceiling(GetEquivalentDayCount(group.Key, templateStart, templateEnd) * MinimumHistoricalCoverage),
+                [.. group]))
             .ToList();
 
-        var result = new Dictionary<string, HistoricalValues>();
+        var result = new Dictionary<string, List<HistoricalPeriodValue>>();
 
         foreach (var metric in metrics)
         {
@@ -94,11 +78,7 @@ public sealed partial class RecentObservationsCalculator
                 }
             }
 
-            result[metric.Key] = new HistoricalValues(
-                values,
-                history.StartYear,
-                values.Count == 0 ? "No comparable historical periods are available for this date range." : null,
-                minimumRankSampleSize);
+            result[metric.Key] = values;
         }
 
         return result;
@@ -160,6 +140,62 @@ public sealed partial class RecentObservationsCalculator
     private static DateOnly CreateEquivalentDate(int year, int month, int day)
     {
         return new DateOnly(year, month, Math.Min(day, DateTime.DaysInMonth(year, month)));
+    }
+
+    private IReadOnlyDictionary<string, HistoricalValues> GetHistoricalDistributions(
+        HistoricalDailySeries history,
+        PeriodObservation period,
+        IReadOnlyList<Metric> metrics,
+        ComparisonEndMode comparisonEndMode,
+        int minimumRankSampleSize)
+    {
+        return period.ComparisonMode == PeriodComparisonMode.DailyDate
+            ? GetHistoricalDailyDateDistributions(history, period, metrics, comparisonEndMode, minimumRankSampleSize)
+            : GetHistoricalDailyRangeDistributions(history, period, metrics, comparisonEndMode, minimumRankSampleSize);
+    }
+
+    private IReadOnlyDictionary<string, HistoricalValues> GetHistoricalDailyRangeDistributions(
+        HistoricalDailySeries history,
+        PeriodObservation period,
+        IReadOnlyList<Metric> metrics,
+        ComparisonEndMode comparisonEndMode,
+        int minimumRankSampleSize)
+    {
+        var periodValues = GetOrBuildEquivalentPeriodValues(history, period.StartDate, period.EndDate, metrics);
+        var result = new Dictionary<string, HistoricalValues>();
+
+        foreach (var metric in metrics)
+        {
+            var values = periodValues[metric.Key]
+                .Where(x => IsEquivalentComparisonYearAllowed(x.Year!.Value, period.StartDate.Year, comparisonEndMode))
+                .ToList();
+
+            result[metric.Key] = new HistoricalValues(
+                values,
+                history.StartYear,
+                values.Count == 0 ? "No comparable historical periods are available for this date range." : null,
+                minimumRankSampleSize);
+        }
+
+        return result;
+    }
+
+    // See the equivalentPeriodValuesCache field for why this is memoized per history instance.
+    private IReadOnlyDictionary<string, List<HistoricalPeriodValue>> GetOrBuildEquivalentPeriodValues(
+        HistoricalDailySeries history,
+        DateOnly templateStart,
+        DateOnly templateEnd,
+        IReadOnlyList<Metric> metrics)
+    {
+        var cacheForHistory = equivalentPeriodValuesCache.GetOrCreateValue(history);
+        var key = new EquivalentPeriodCacheKey(templateStart.Month, templateStart.Day, templateEnd.Month, templateEnd.Day);
+        if (!cacheForHistory.TryGetValue(key, out var periodValues))
+        {
+            periodValues = BuildEquivalentPeriodValues(history, templateStart, templateEnd, metrics);
+            cacheForHistory[key] = periodValues;
+        }
+
+        return periodValues;
     }
 
     private IReadOnlyDictionary<string, HistoricalValues> GetOrBuildHistoricalDistributions(

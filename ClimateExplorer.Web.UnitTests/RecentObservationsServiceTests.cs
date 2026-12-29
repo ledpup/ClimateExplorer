@@ -82,6 +82,20 @@ public class RecentObservationsServiceTests
     }
 
     [TestMethod]
+    public async Task GetPrecipitationRecords_SeveralYearTiles_EachExcludesOnlyItsOwnYear()
+    {
+        var service = CreateService(recentStartDate: new DateOnly(2023, 1, 1), recentValue: date => date.Year - 2022);
+
+        var result = await service.GetPrecipitationRecords(CreateSouthernHemisphereLocation(), previousYearCount: 3);
+        var wettestOtherYears = result.Tiles
+            .Where(x => x.PeriodKind == RecentObservationPeriodKind.Year && x.PeriodOffset >= 1)
+            .Select(x => x.HistoricalMaxOccurred)
+            .ToArray();
+
+        CollectionAssert.AreEqual(new[] { "2024", "2025", "2025" }, wettestOtherYears);
+    }
+
+    [TestMethod]
     public async Task GetPrecipitationRecordsIncludesPreviousYears()
     {
         var service = CreateService(recentStartDate: new DateOnly(2024, 1, 1));

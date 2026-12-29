@@ -25,6 +25,8 @@ public sealed partial class RecentObservationsCalculator
         ComparisonEndMode ComparisonEndMode,
         int MinimumRankSampleSize);
 
+    private readonly record struct EquivalentPeriodCacheKey(int StartMonth, int StartDay, int EndMonth, int EndDay);
+
     private sealed record EquivalentPeriodGroup(int Year, int RequiredDays, IReadOnlyList<DailyObservation> Records);
 
     private sealed record PeriodObservation(

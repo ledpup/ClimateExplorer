@@ -25,6 +25,10 @@ public sealed partial class RecentObservationsCalculator : IRecentObservationsCa
 
     private readonly ConditionalWeakTable<HistoricalDailySeries, Dictionary<HistoricalDistributionCacheKey, IReadOnlyDictionary<string, HistoricalValues>>> historicalDistributionsCache = new();
 
+    // Aggregating the whole daily history is the slow part of a calculation, and tiles for the same
+    // date range in different years (ten calendar years, say) all need the same aggregates.
+    private readonly ConditionalWeakTable<HistoricalDailySeries, Dictionary<EquivalentPeriodCacheKey, IReadOnlyDictionary<string, List<HistoricalPeriodValue>>>> equivalentPeriodValuesCache = new();
+
     private readonly TimeProvider timeProvider;
 
     private readonly DateLabels dateLabels;
