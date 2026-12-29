@@ -75,6 +75,10 @@ public class RecentObservationsServiceTests
             },
             previousSeasons.Select(x => x.PeriodTitle).ToArray());
         CollectionAssert.AreEqual(Enumerable.Range(1, 3).ToArray(), previousSeasons.Select(x => x.PeriodOffset!.Value).ToArray());
+        CollectionAssert.AreEqual(
+            new MeteorologicalSeason?[] { MeteorologicalSeason.Autumn, MeteorologicalSeason.Summer, MeteorologicalSeason.Spring },
+            previousSeasons.Select(x => x.Season).ToArray());
+        Assert.IsTrue(result.Tiles.Where(x => x.PeriodKind != RecentObservationPeriodKind.Season).All(x => x.Season is null));
     }
 
     [TestMethod]

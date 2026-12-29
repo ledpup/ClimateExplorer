@@ -150,6 +150,7 @@ public sealed partial class RecentObservationsCalculator
         return new RecentObservationTileViewModel
         {
             PeriodKind = period.Kind,
+            Season = period.SeasonPeriod?.Season,
             PeriodOffset = period.PeriodOffset,
             PeriodStartDate = period.StartDate,
             PeriodEndDate = period.EndDate,

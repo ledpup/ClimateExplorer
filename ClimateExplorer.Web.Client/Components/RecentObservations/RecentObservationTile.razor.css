@@ -10,8 +10,22 @@
     width: 100%;
 }
 
-.recent-observation-tile.removable ::deep .recent-observation-period {
+/* Keep the text clear of the remove button and the period icon below it. */
+.recent-observation-tile.removable ::deep .recent-observation-period,
+.recent-observation-tile ::deep .recent-observation-headline,
+.recent-observation-tile ::deep .recent-observation-percentile {
     padding-right: 1.75rem;
+}
+
+.recent-observation-tile ::deep .recent-observation-period-icon {
+    color: #6f8f89;
+    font-size: 1.35rem;
+    line-height: 1;
+    position: absolute;
+    right: 0.65rem;
+    text-align: center;
+    top: 2.6rem;
+    width: 24px;
 }
 
 .recent-observation-tile ::deep .recent-observation-remove {
@@ -39,6 +53,12 @@
         height: 44px;
         right: 0.25rem;
         top: 0.25rem;
+    }
+
+    /* Centred under the larger touch target. */
+    .recent-observation-tile ::deep .recent-observation-period-icon {
+        right: calc(0.25rem + 10px);
+        top: calc(0.25rem + 44px);
     }
 }
 
