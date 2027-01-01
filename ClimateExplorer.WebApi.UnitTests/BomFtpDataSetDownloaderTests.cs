@@ -125,6 +125,21 @@ public sealed class BomFtpDataSetDownloaderTests
     }
 
     [TestMethod]
+    [DataRow(BomFtpDataSetDownloader.DefaultMaximumMonths, "202411")]
+    [DataRow(60, "202409")]
+    public async Task DownloadAsync_GapLongerThanDefaultLimit_StartsFromMaximumMonths(int maximumMonths, string expectedFirstMonth)
+    {
+        var request = await ResolveStationRequest();
+        WritePublishedArchive(lastDate: new DateOnly(2024, 8, 31));
+        var tables = new StubTableSource([]);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(
+            () => CreateDownloader(tables, maximumMonths).DownloadAsync(request, workspace, CancellationToken.None));
+
+        Assert.AreEqual(OctoberTablePath.Replace("202610", expectedFirstMonth, StringComparison.Ordinal), tables.RequestedPaths[0]);
+    }
+
+    [TestMethod]
     public async Task DownloadAsync_TableColumnsChanged_ThrowsInvalidDataException()
     {
         var request = await ResolveStationRequest();
@@ -146,13 +161,14 @@ public sealed class BomFtpDataSetDownloaderTests
         "KALUMBURU,20/10/2026,6.4,0.0, ,34.5, ,85,29,3.10,26.37\n" +
         "Totals:,,18.6,1.2, ,,,,,,\n";
 
-    private BomFtpDataSetDownloader CreateDownloader(IBomDailyTableSource tables)
+    private BomFtpDataSetDownloader CreateDownloader(IBomDailyTableSource tables, int maximumMonths = BomFtpDataSetDownloader.DefaultMaximumMonths)
     {
         return new BomFtpDataSetDownloader(
             tables,
             new DataSetSourceFileStore(publishedRoot),
             new FixedTimeProvider(Now),
-            Path.Combine(Folders.MetaDataFolder, "Station"));
+            Path.Combine(Folders.MetaDataFolder, "Station"),
+            maximumMonths);
     }
 
     private void WritePublishedArchive(DateOnly lastDate)

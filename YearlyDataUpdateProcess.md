@@ -11,9 +11,9 @@ ClimateExplorer data is updated yearly, usually from mid-January. All data is so
 ## Update BOM data:
 
 1. If a new version of ACORN-SAT has been released, update the version number for the FTP download in the AcornSatDownloader.DownloadAndExtractData function in ClimateExplorer.Data.Bom
-1. Run **ClimateExplorer.Data.Bom**
-1. Run **ClimateExplorer.Data.Bom.CreateTempMean** (this will calculate a mean record from the min and max records downloaded in ClimateExplorer.Data.Bom)
-1. Build **ClimateExplorer.DataPipeline** (zips up the records for use by ClimateExplorer.WebApi)
+1. Run **ClimateExplorer.Data.Bom**. It downloads ACORN-SAT, then adds the days since each open station's last record to ClimateExplorer.SourceData/BOM/[station].zip (temperature including the mean, rainfall and solar radiation), from BOM's daily tables on its anonymous FTP server. If it's interrupted, run it again: stations that are already up to date are skipped.
+1. Check the list of stations it couldn't update, printed at the end. Their archives are left as they were. Stations with no current FTP table are expected here (11 as of January 2027): 010092, 018044, 026026, 034084, 036007, 038003, 056242, 063005, 069018, 080023 and 085072.
+1. Run **ClimateExplorer.DataPipeline** (packages the records for use by ClimateExplorer.WebApi). It fails if ClimateExplorer.SourceData has files it doesn't package, such as the CSVs in Temperature_BOM, Precipitation/BOM and Solar/BOM written by older versions of ClimateExplorer.Data.Bom.
 
 Note: bridging the gap between the packaged ACORN-SAT release and the current date no longer requires a
 separate step here. `/climate-record` extends an adjusted ACORN-SAT series with current CDO observations

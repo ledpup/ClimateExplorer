@@ -12,23 +12,24 @@ using static ClimateExplorer.Core.Enums;
 /// <summary>
 /// Brings a published BOM station archive up to date from BOM's daily station tables on its anonymous FTP server,
 /// appending only the days after each entry's last record, in the same row format as the Climate Data Online files
-/// the archive was built from. The full history still comes from CDO via the batch tools. See
+/// the archive was built from. See
 /// docs/design/2026-10-21-03-bom-ftp-daily-refresh-plan.md.
 /// </summary>
 public sealed class BomFtpDataSetDownloader(
     IBomDailyTableSource tableSource,
     DataSetSourceFileStore sourceFileStore,
     TimeProvider timeProvider,
-    string? stationMetadataFolder = null) : IDataSetDownloader
+    string? stationMetadataFolder = null,
+    int maximumMonths = BomFtpDataSetDownloader.DefaultMaximumMonths) : IDataSetDownloader
 {
+    /// <summary>A gap longer than this is left for ClimateExplorer.Data.Bom, which looks back further.</summary>
+    public const int DefaultMaximumMonths = 24;
+
     private const string TablesPath = "/anon/gen/clim_data/IDCKWCDEA0/tables";
 
     // The second line of each table's column header, checked so a change to the table layout fails the download
     // instead of reading the wrong columns.
     private const string ExpectedColumns = ",,Transpiration,Rain,Evaporation,Maximum,Minimum,Relative,Relative,10m Wind,Solar";
-
-    // A gap longer than this is left for the batch tools to fill.
-    private const int MaximumMonths = 24;
 
     private readonly string stationMetadataFolder = stationMetadataFolder ?? Path.Combine("MetaData", "Station");
 
@@ -180,9 +181,9 @@ public sealed class BomFtpDataSetDownloader(
         var lastMonth = new DateOnly(today.Year, today.Month, 1);
         var firstDay = lastDate?.AddDays(1) ?? today;
         var firstMonth = new DateOnly(firstDay.Year, firstDay.Month, 1);
-        if (firstMonth < lastMonth.AddMonths(1 - MaximumMonths))
+        if (firstMonth < lastMonth.AddMonths(1 - maximumMonths))
         {
-            firstMonth = lastMonth.AddMonths(1 - MaximumMonths);
+            firstMonth = lastMonth.AddMonths(1 - maximumMonths);
         }
 
         var name = folder[(folder.IndexOf('/') + 1)..];

@@ -45,9 +45,9 @@ var dataSetSourceUpdateCoordinator = new DataSetSourceUpdateCoordinator(
 
         // Only downloaders actually registered here are run - DataSetBatchRefresher skips (rather than fails)
         // any dataset whose downloader key isn't in this list, so comment lines out to limit a local run.
+        // BOM stations are left to ClimateExplorer.Data.Bom.
         new DirectHttpDataSetDownloader(dataSetHttpFileDownloader),
         new GhcndDataSetDownloader(GhcndHttpClientFactory.CreateHttpClient()),
-        new BomDataSetDownloader(new BomDailyDataClient(BomHttpClientFactory.CreateBomHttpClient())),
         new NoaaGlobalTempDataSetDownloader(dataSetHttpFileDownloader, timeProvider),
         new GreenlandDataSetDownloader(new GreenlandMeltDataClient(httpClient), dataSetSourceFileStore, timeProvider),
         new TransformingDataSetDownloader("ocean-acidity", dataSetHttpFileDownloader, new OceanAciditySourceFileTransformer()),

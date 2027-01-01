@@ -425,7 +425,7 @@ public sealed class DataSetSourceUpdateCoordinator(
             await stateStore.PutAsync(state, cancellationToken);
             recentlyPublished[asset.AssetKey] = (state.Sha256, timeProvider.GetUtcNow());
             logger.LogInformation(
-                "Refreshed dataset source {AssetKey} via {DownloaderKey} in {ElapsedMs}ms; published {Length} bytes, latest record date {LatestRecordDate}",
+                "Refreshed dataset source {AssetKey} via {DownloaderKey} in {ElapsedMs}ms; published {Length} bytes, latest record date {LatestRecordDate:yyyy-MM-dd}",
                 asset.AssetKey,
                 asset.DownloaderKey,
                 stopwatch.ElapsedMilliseconds,
@@ -499,7 +499,7 @@ public sealed class DataSetSourceUpdateCoordinator(
             };
             await stateStore.PutAsync(state, cancellationToken);
             logger.LogInformation(
-                "Adopted already published dataset source {AssetKey} without downloading; latest record date {LatestRecordDate}",
+                "Adopted already published dataset source {AssetKey} without downloading; latest record date {LatestRecordDate:yyyy-MM-dd}",
                 asset.AssetKey,
                 latestRecordDate);
             return state;
