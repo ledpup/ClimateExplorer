@@ -1,6 +1,8 @@
-﻿using ClimateExplorer.Core;
+﻿using System.Collections.Concurrent;
+using ClimateExplorer.Core;
 using ClimateExplorer.Data.Bom;
 using ClimateExplorer.Data.Downloading.Downloaders;
+using ClimateExplorer.Data.Downloading.Models;
 using ClimateExplorer.Data.Downloading.Orchestration;
 using ClimateExplorer.Data.Downloading.Storage;
 using ClimateExplorer.Data.Downloading.Workspace;
@@ -16,44 +18,76 @@ AcornSatDownloader.DownloadAndExtractData("acorn_sat_v2.7.0_daily_tmin", Path.Co
 await BomLocationsAndStationsMapper.BuildAcornSatLocationsFromMetaDataAsync(Guid.Parse("E5EEA4D6-5FD5-49AB-BF85-144A8921111E"), "_Australia_unadjusted");
 await BomLocationsAndStationsMapper.BuildAcornSatAdjustedDataFileMappingAsync(Guid.Parse("b13afcaf-cdbc-4267-9def-9629c8066321"), @"Output\DataFileMapping\DataFileMapping_Australia_unadjusted.json", "_Australia_adjusted");
 
-await TopUpStationArchives(loggerFactory);
+// Stations that are still reporting but have no table on BOM's FTP server. Climate Data Online (CDO) is the only place
+// to get them. BOM asks automated clients not to use CDO, so add a station only if it has no FTP table.
+string[] cdoStationIds = ["001019", "010092", "018044", "026026", "034084", "036007", "038003", "056242", "080023", "085072"];
 
-// Appends the days since each open station's last record to SourceData\BOM\[station].zip, from BOM's daily tables on
-// its anonymous FTP server. The stations come from the web API's committed metadata, not the Output folder above.
-// Stations that already hold yesterday's record are skipped, so an interrupted run can just be started again.
-static async Task TopUpStationArchives(ILoggerFactory loggerFactory)
+await UpdateStationArchives(cdoStationIds, loggerFactory);
+
+// Brings each open station's SourceData\BOM\[station].zip up to date. Most get the days since their last record, from
+// BOM's daily tables on its anonymous FTP server; those in cdoStationIds are replaced with their full history from CDO.
+// The stations come from the web API's committed metadata, not the Output folder above. Stations that already hold
+// yesterday's record are skipped, so an interrupted run can just be started again.
+static async Task UpdateStationArchives(string[] cdoStationIds, ILoggerFactory loggerFactory)
 {
     // The web API only looks back 24 months. Look further here, so a station that has fallen behind has no gap.
     const int maximumMonths = 60;
 
-    var timeProvider = TimeProvider.System;
-    var assetResolver = new DataSetSourceAssetResolver(Path.Combine(Folders.MetaDataFolder, "DataFileMapping"));
     var sourceFileStore = new DataSetSourceFileStore(Folders.SourceDataFolder);
-    var coordinator = new DataSetSourceUpdateCoordinator(
-        assetResolver,
-        new DataSetFreshnessPolicy(timeProvider),
-        new DataSetAssetLockProvider(),
-        new DataSetDownloadWorkspaceFactory(),
-        sourceFileStore,
-        new FileDataSetSourceStateStore(Path.Combine("Output", "DataSetSourceState")),
-        new DataSetDownloadValidator(),
-        [new BomFtpDataSetDownloader(new BomFtpDailyTableSource(), sourceFileStore, timeProvider, Path.Combine(Folders.MetaDataFolder, "Station"), maximumMonths)],
-        timeProvider,
-        loggerFactory.CreateLogger<DataSetSourceUpdateCoordinator>());
+    using var cdoHttpClient = BomHttpClientFactory.CreateBomHttpClient();
+    var ftpDownloader = new BomFtpDataSetDownloader(new BomFtpDailyTableSource(), sourceFileStore, TimeProvider.System, Path.Combine(Folders.MetaDataFolder, "Station"), maximumMonths);
+    var cdoDownloader = new BomDataSetDownloader(new BomDailyDataClient(cdoHttpClient), delayBetweenDownloads: TimeSpan.FromSeconds(5));
 
-    // Only the BOM downloader is registered, so the refresher skips every other dataset. It isn't given a logger,
-    // because it would log a line for each one. Few connections at once, to keep the load on BOM's server light.
-    var refresher = new DataSetBatchRefresher(assetResolver, coordinator, maxDegreeOfParallelism: 3);
+    var assetResolver = new DataSetSourceAssetResolver(Path.Combine(Folders.MetaDataFolder, "DataFileMapping"));
+    var bomAssets = (await assetResolver.ResolveAllAsync(CancellationToken.None)).Where(x => x.DownloaderKey == ftpDownloader.Key).ToList();
+    var cdoAssets = bomAssets.Where(x => cdoStationIds.Contains(GetStationId(x))).ToList();
 
-    try
+    // Few connections at once, to keep the load on BOM's servers light. CDO gets one, and is left alone after two
+    // failures in a row, because that usually means it is blocking us.
+    var failures = await Update(bomAssets.Except(cdoAssets), ftpDownloader, maximumConnections: 3, maximumConsecutiveFailures: int.MaxValue);
+    failures.AddRange(await Update(cdoAssets, cdoDownloader, maximumConnections: 1, maximumConsecutiveFailures: 2));
+
+    if (failures.Count > 0)
     {
-        await refresher.RefreshAllAsync(forceRefresh: false);
-    }
-    catch (InvalidOperationException ex)
-    {
-        // Thrown after every station has been tried. Some stations have no FTP table, so failures are expected.
         Console.ForegroundColor = ConsoleColor.Red;
-        Console.WriteLine($"{ex.Message}. These archives were left as they were; see YearlyDataUpdateProcess.md.");
+        Console.WriteLine($"{failures.Count} stations weren't updated: {string.Join(", ", failures.Order())}. Their archives were left as they were; see YearlyDataUpdateProcess.md.");
         Console.ResetColor();
     }
+
+    async Task<List<string>> Update(IEnumerable<DataSetDownloadRequest> assets, IDataSetDownloader downloader, int maximumConnections, int maximumConsecutiveFailures)
+    {
+        var coordinator = new DataSetSourceUpdateCoordinator(
+            assetResolver,
+            new DataSetFreshnessPolicy(TimeProvider.System),
+            new DataSetAssetLockProvider(),
+            new DataSetDownloadWorkspaceFactory(),
+            sourceFileStore,
+            new FileDataSetSourceStateStore(Path.Combine("Output", "DataSetSourceState")),
+            new DataSetDownloadValidator(),
+            [downloader],
+            TimeProvider.System,
+            loggerFactory.CreateLogger<DataSetSourceUpdateCoordinator>());
+
+        var failed = new ConcurrentBag<string>();
+        var consecutiveFailures = 0;
+        await Parallel.ForEachAsync(assets, new ParallelOptions { MaxDegreeOfParallelism = maximumConnections }, async (asset, token) =>
+        {
+            if (Volatile.Read(ref consecutiveFailures) < maximumConsecutiveFailures &&
+                await coordinator.EnsureCurrentAsync([asset], forceRefresh: false, permitSourceUpdate: true, token) != null)
+            {
+                Interlocked.Exchange(ref consecutiveFailures, 0);
+                return;
+            }
+
+            Interlocked.Increment(ref consecutiveFailures);
+            failed.Add(GetStationId(asset));
+        });
+
+        return [.. failed];
+    }
+}
+
+static string GetStationId(DataSetDownloadRequest asset)
+{
+    return Path.GetFileNameWithoutExtension(asset.RelativePath);
 }

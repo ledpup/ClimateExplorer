@@ -9,7 +9,11 @@ using ClimateExplorer.Data.Downloading.Models;
 using ClimateExplorer.Data.Downloading.Workspace;
 using static ClimateExplorer.Core.Enums;
 
-public sealed class BomDataSetDownloader(BomDailyDataClient client) : IDataSetDownloader
+/// <summary>
+/// Replaces a BOM station archive with the station's full history from Climate Data Online. Downloads one file at a
+/// time, because CDO fails parallel requests, waiting <paramref name="delayBetweenDownloads"/> after each.
+/// </summary>
+public sealed class BomDataSetDownloader(BomDailyDataClient client, TimeSpan delayBetweenDownloads = default) : IDataSetDownloader
 {
     private readonly BomDailyDataClient client = client;
 
@@ -28,13 +32,13 @@ public sealed class BomDataSetDownloader(BomDailyDataClient client) : IDataSetDo
 
         var stationId = stationIds[0];
         var dataTypes = new[] { DataType.TempMax, DataType.TempMin, DataType.Precipitation, DataType.SolarRadiation };
-        var downloadTasks = dataTypes.ToDictionary(
-            dataType => dataType,
-            dataType => client.DownloadCsvAsync(stationId, GetObservationCode(dataType), cancellationToken));
+        var contents = new Dictionary<DataType, string>();
+        foreach (var dataType in dataTypes)
+        {
+            contents.Add(dataType, await client.DownloadCsvAsync(stationId, GetObservationCode(dataType), cancellationToken));
+            await Task.Delay(delayBetweenDownloads, cancellationToken);
+        }
 
-        await Task.WhenAll(downloadTasks.Values);
-
-        var contents = dataTypes.ToDictionary(dataType => dataType, dataType => downloadTasks[dataType].Result);
         contents.Add(DataType.TempMean, CreateMeanTemperature(request, stationId, contents[DataType.TempMax], contents[DataType.TempMin]));
         var candidatePath = DataSetDownloadPath.Resolve(temporaryDirectory, request.RelativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(candidatePath)!);
