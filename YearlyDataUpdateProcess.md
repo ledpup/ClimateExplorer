@@ -15,10 +15,13 @@ ClimateExplorer data is updated yearly, usually from mid-January. All data is so
 1. Check the list of stations it couldn't update, printed at the end. Their archives are left as they were. 063005 (Bathurst) and 069018 (Moruya Heads) are expected here, because they stopped reporting in December 2025 and May 2026. Climate Data Online may block automated downloads; after two failures in a row the rest of its stations are left alone. Run it again later to retry them.
 1. Run **ClimateExplorer.DataPipeline** (packages the records for use by ClimateExplorer.WebApi). It fails if ClimateExplorer.SourceData has files it doesn't package, such as the CSVs in Temperature_BOM, Precipitation/BOM and Solar/BOM written by older versions of ClimateExplorer.Data.Bom.
 
-Note: bridging the gap between the packaged ACORN-SAT release and the current date no longer requires a
-separate step here. `/climate-record` extends an adjusted ACORN-SAT series with current CDO observations
-on request when the two series agree over the latest complete year (see
-docs/design/2026-07-17-01-acorn-sat-on-request-extension-plan.md).
+Note: **ClimateExplorer.Data.Bom** also fills the whole years since the last ACORN-SAT release, in
+ClimateExplorer.SourceData/Temperature/ACORN-SAT, with unadjusted observations. It only does this for a series
+ACORN-SAT was no longer adjusting: one that agrees with the unadjusted data over its latest complete year. It prints
+the files it didn't extend and why. A station whose last December observations aren't published yet is left alone, so
+run it again later in January. The ACORN-SAT files are extracted again on each run, so a new release replaces the
+filled years. `/climate-record` extends the series through the current, incomplete year on request, by the same check
+(see docs/design/2026-07-17-01-acorn-sat-on-request-extension-plan.md).
 
 ## Update GHCN data:
 

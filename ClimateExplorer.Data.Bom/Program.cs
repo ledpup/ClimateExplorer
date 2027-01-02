@@ -1,7 +1,9 @@
 ﻿using System.Collections.Concurrent;
 using ClimateExplorer.Core;
+using ClimateExplorer.Core.Model;
 using ClimateExplorer.Data.Bom;
 using ClimateExplorer.Data.Downloading.Downloaders;
+using ClimateExplorer.Data.Downloading.Extenders;
 using ClimateExplorer.Data.Downloading.Models;
 using ClimateExplorer.Data.Downloading.Orchestration;
 using ClimateExplorer.Data.Downloading.Storage;
@@ -23,6 +25,27 @@ await BomLocationsAndStationsMapper.BuildAcornSatAdjustedDataFileMappingAsync(Gu
 string[] cdoStationIds = ["001019", "010092", "018044", "026026", "034084", "036007", "038003", "056242", "080023", "085072"];
 
 await UpdateStationArchives(cdoStationIds, loggerFactory);
+
+await AppendUnadjustedYearsToAcornSat();
+
+// Fills the years since the last ACORN-SAT release with the unadjusted observations just downloaded, for the series
+// ACORN-SAT was no longer adjusting. The files were extracted again above, so a new release replaces these rows.
+static async Task AppendUnadjustedYearsToAcornSat()
+{
+    var definitions = await DataSetDefinition.GetDataSetDefinitions(Path.Combine(Folders.MetaDataFolder, "DataFileMapping"));
+    var results = await AcornSatUnadjustedYearAppender.AppendAsync(definitions, Folders.SourceDataFolder, DateOnly.FromDateTime(DateTime.Now));
+
+    foreach (var year in results.Where(x => x.LastYear != null).GroupBy(x => x.LastYear).OrderBy(x => x.Key))
+    {
+        Console.WriteLine($"{year.Count()} of {results.Count} ACORN-SAT files extended to the end of {year.Key} with unadjusted data.");
+    }
+
+    foreach (var reason in results.Where(x => x.LastYear == null).GroupBy(x => x.Decision))
+    {
+        var description = reason.Key == AcornSatExtensionDecision.Eligible ? "no observations to the end of a year since the release" : reason.Key.ToString();
+        Console.WriteLine($"{reason.Count()} ACORN-SAT files not extended ({description}): {string.Join(", ", reason.Select(x => $"{x.StationId} {x.DataType}"))}");
+    }
+}
 
 // Brings each open station's SourceData\BOM\[station].zip up to date. Most get the days since their last record, from
 // BOM's daily tables on its anonymous FTP server; those in cdoStationIds are replaced with their full history from CDO.

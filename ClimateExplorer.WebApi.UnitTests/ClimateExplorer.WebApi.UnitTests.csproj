@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ClimateExplorer.Core\ClimateExplorer.Core.csproj" />
+    <ProjectReference Include="..\ClimateExplorer.Data.Bom\ClimateExplorer.Data.Bom.csproj" />
     <ProjectReference Include="..\ClimateExplorer.Data.Downloading\ClimateExplorer.Data.Downloading.csproj" />
     <ProjectReference Include="..\ClimateExplorer.Data.Ghcnm\ClimateExplorer.Data.Ghcnm.csproj" />
     <ProjectReference Include="..\ClimateExplorer.DataPipeline\ClimateExplorer.DataPipeline.csproj" />
