@@ -112,7 +112,10 @@ public sealed partial class RecentObservationsCalculator
     {
         var historicalValues = distributions[domain.Primary.Key];
         var primaryValue = period.MetricValues[domain.Primary.Key];
-        var ranking = RecentObservationComparison.Rank(primaryValue.Value!.Value, historicalValues.Values);
+        var ranking = RecentObservationComparison.Rank(
+            primaryValue.Value!.Value,
+            historicalValues.Values,
+            historicalValues.ValuesInAverage is { Count: > 0 } valuesInAverage ? valuesInAverage.Average() : null);
         var singular = period.Completeness.AvailableObservationCount == 1;
         var stats = new List<RecentObservationStatViewModel>();
         var supportingStats = new List<RecentObservationStatViewModel>();

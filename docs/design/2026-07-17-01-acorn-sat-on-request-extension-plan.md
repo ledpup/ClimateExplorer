@@ -653,3 +653,18 @@ builds. Do not run the website, Playwright, Lighthouse, or browser tests.
 - **Persistent cache corruption or an old schema must not block records.**
   Version the extension cache key/model and treat unreadable entries as misses,
   falling back to base ACORN-SAT.
+
+## Addendum: whole years are filled by the annual update (2027-01-02)
+
+Removing `AcornSatUpdateFromRaw` left only `/climate-record` extended. Charts, anomalies, and the locations cache
+(warming anomaly, trends, trend score, record high) read the packaged series, so they stayed at the last ACORN-SAT
+release until the next one. `ClimateExplorer.Data.Bom` now fills the whole years since the release in
+`ClimateExplorer.SourceData/Temperature/ACORN-SAT` (`AcornSatUnadjustedYearAppender`), after updating the station
+archives. It uses `AcornSatRecordExtender`, so eligibility is the same as on request.
+
+- Only whole years are written, and only if the observations run to the end of the year. Part years are still left to
+  `/climate-record`.
+- The release is extracted again on every run, so filled years are always rebuilt and a new release replaces them.
+- Filled years are part of the packaged series, so they are not listed as CDO data in the source metadata.
+- Trial run on the 2.7.0 release: 310 of 336 files were filled for 2026. Of the rest, 11 failed the check, 6 belong to
+  the two stations that stopped reporting, and 9 had no observation yet for the last days of December.

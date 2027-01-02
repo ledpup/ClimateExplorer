@@ -21,6 +21,7 @@ using static ClimateExplorer.Core.Enums;
 [TestClass]
 public sealed class BomDataSetDownloaderTests
 {
+    private static readonly DateTimeOffset Now = new(2027, 1, 2, 0, 0, 0, TimeSpan.Zero);
     private string temporaryRoot = null!;
 
     [TestInitialize]
@@ -89,6 +90,46 @@ public sealed class BomDataSetDownloaderTests
     }
 
     [TestMethod]
+    public async Task DownloadAsync_LocalCopiesUnderADayOld_MakesNoRequests()
+    {
+        var first = new BomHttpMessageHandler();
+        await DownloadWithLocalCopies(first, "first", Now);
+        var second = new BomHttpMessageHandler();
+
+        var artifact = await DownloadWithLocalCopies(second, "second", Now.AddHours(23));
+
+        Assert.AreEqual(8, first.RequestCount);
+        Assert.AreEqual(0, second.RequestCount);
+        using var archive = ZipFile.OpenRead(artifact.CandidateFilePath);
+        using var reader = new StreamReader(archive.GetEntry("001019_daily_tempmean.csv")!.Open());
+        Assert.AreEqual("20240101,25", await reader.ReadLineAsync());
+    }
+
+    [TestMethod]
+    public async Task DownloadAsync_LocalCopiesADayOld_DownloadsAgain()
+    {
+        await DownloadWithLocalCopies(new BomHttpMessageHandler(), "first", Now);
+        var second = new BomHttpMessageHandler();
+
+        await DownloadWithLocalCopies(second, "second", Now.AddHours(24));
+
+        Assert.AreEqual(8, second.RequestCount);
+    }
+
+    [TestMethod]
+    public async Task DownloadAsync_PreviousRunFailedPartWay_RequestsOnlyTheMissingFile()
+    {
+        await Assert.ThrowsExactlyAsync<HttpRequestException>(
+            () => DownloadWithLocalCopies(new BomHttpMessageHandler(BomDailyObservationCode.SolarRadiation), "first", Now));
+        var second = new BomHttpMessageHandler();
+
+        await DownloadWithLocalCopies(second, "second", Now.AddMinutes(5));
+
+        // Two requests a file: one for its download token, one for the file.
+        Assert.AreEqual(2, second.RequestCount);
+    }
+
+    [TestMethod]
     public async Task ResolveAsync_LocationWithClosedAndOpenBomStations_ResolvesOnlyTheOpenStation()
     {
         var definitions = await DataSetDefinition.GetDataSetDefinitions(Path.Combine(Folders.MetaDataFolder, "DataFileMapping"));
@@ -125,6 +166,14 @@ public sealed class BomDataSetDownloaderTests
         Assert.AreEqual(@"BOM\001019.zip", assets[0].RelativePath);
     }
 
+    private async Task<DataSetDownloadArtifact> DownloadWithLocalCopies(BomHttpMessageHandler handler, string workspace, DateTimeOffset now)
+    {
+        using var httpClient = new HttpClient(handler);
+        var localCopies = new BomLocalCopies(Path.Combine(temporaryRoot, "copies"), new FixedTimeProvider(now));
+        var downloader = new BomDataSetDownloader(new BomDailyDataClient(httpClient), localCopies: localCopies);
+        return await downloader.DownloadAsync(await ResolveStationRequest(), Path.Combine(temporaryRoot, workspace), CancellationToken.None);
+    }
+
     private static async Task<DataSetDownloadRequest> ResolveStationRequest()
     {
         var definitions = await DataSetDefinition.GetDataSetDefinitions(Path.Combine(Folders.MetaDataFolder, "DataFileMapping"));
@@ -156,6 +205,11 @@ public sealed class BomDataSetDownloaderTests
         return assets.Single(x => x.RelativePath == @"BOM\001019.zip");
     }
 
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
     private sealed class BomHttpMessageHandler : HttpMessageHandler
     {
         private readonly BomDailyObservationCode? failingCode;
@@ -167,8 +221,11 @@ public sealed class BomDataSetDownloaderTests
             this.corruptArchive = corruptArchive;
         }
 
+        public int RequestCount { get; private set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            RequestCount++;
             var url = request.RequestUri!.ToString();
             if (url.Contains("availableYears", StringComparison.Ordinal))
             {

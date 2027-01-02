@@ -162,6 +162,7 @@ public sealed partial class RecentObservationsCalculator
         int minimumRankSampleSize)
     {
         var periodValues = GetOrBuildEquivalentPeriodValues(history, period.StartDate, period.EndDate, metrics);
+        var isCalendarYear = IsFullCalendarYear(period.StartDate, period.EndDate);
         var result = new Dictionary<string, HistoricalValues>();
 
         foreach (var metric in metrics)
@@ -174,7 +175,8 @@ public sealed partial class RecentObservationsCalculator
                 values,
                 history.StartYear,
                 values.Count == 0 ? "No comparable historical periods are available for this date range." : null,
-                minimumRankSampleSize);
+                minimumRankSampleSize,
+                isCalendarYear ? periodValues[metric.Key].SingleOrDefault(x => x.Year == period.StartDate.Year) : null);
         }
 
         return result;
@@ -191,7 +193,9 @@ public sealed partial class RecentObservationsCalculator
         var key = new EquivalentPeriodCacheKey(templateStart.Month, templateStart.Day, templateEnd.Month, templateEnd.Day);
         if (!cacheForHistory.TryGetValue(key, out var periodValues))
         {
-            periodValues = BuildEquivalentPeriodValues(history, templateStart, templateEnd, metrics);
+            periodValues = IsFullCalendarYear(templateStart, templateEnd)
+                ? BuildCalendarYearValues(history, metrics)
+                : BuildEquivalentPeriodValues(history, templateStart, templateEnd, metrics);
             cacheForHistory[key] = periodValues;
         }
 

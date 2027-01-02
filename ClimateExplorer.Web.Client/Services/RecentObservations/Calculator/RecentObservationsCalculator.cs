@@ -12,7 +12,8 @@ using ClimateExplorer.Web.UiLogic;
 // this file is the public entry point and top-level orchestration; DailySeries builds the
 // raw per-day observation lists; Periods/PeriodLabels turn those into the tile periods and
 // their titles; Metrics/MetricDefinitions describe what each domain measures and how;
-// HistoricalDistributions computes the comparison population for a period; TileBuilding,
+// HistoricalDistributions computes the comparison population for a period; CalendarYears does
+// the same for full years, with the climate stripe's binning; TileBuilding,
 // MetricGroups, Variation and Trend assemble the view model sections; Formatting holds
 // shared string/number formatting; Types holds the private records/enums used throughout.
 public sealed partial class RecentObservationsCalculator : IRecentObservationsCalculator

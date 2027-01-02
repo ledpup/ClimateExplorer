@@ -21,6 +21,17 @@ public class RecentObservationComparisonTests
     }
 
     [TestMethod]
+    public void Rank_HistoricalAverageGiven_OnlyChangesAverageAndAnomaly()
+    {
+        var result = RecentObservationComparison.Rank(14d, [10d, 11d, 12d, 13d, 15d], historicalAverage: 12.5d)!;
+
+        Assert.AreEqual(12.5d, result.HistoricalAverage);
+        Assert.AreEqual(1.5d, result.Anomaly, 1e-9);
+        Assert.AreEqual(2, result.HighRank);
+        Assert.AreEqual(5, result.HistoricalCount);
+    }
+
+    [TestMethod]
     public void TemperatureHeadlineUsesOrdinalForVeryWarmPeriods()
     {
         var result = RecentObservationComparison.Rank(19d, [10d, 11d, 12d, 13d, 20d])!;

@@ -8,9 +8,12 @@ public static class Binner
 {
     public static RawBin[] ApplyBinningRules(DataRecord[] dataRecords, BinGranularities binningRule, int cupSize, DataResolution dataResolution)
     {
+        // Every record in a year has the same identifier, so build each one once.
+        var yearIdentifiers = new Dictionary<short, BinIdentifier>();
+
         var dataRecordsByBinId =
             dataRecords
-            .ToLookup(x => GetBinIdentifier(x, binningRule));
+            .ToLookup(x => binningRule == BinGranularities.ByYear ? GetYearBinIdentifier(x.Year, yearIdentifiers) : GetBinIdentifier(x, binningRule));
 
         return
             dataRecordsByBinId
@@ -290,15 +293,22 @@ public static class Binner
                 lastDay,
                 cupSize);
 
+        // Every segment is cupSize days long except the last, which also takes any days left over.
+        var recordsBySegment =
+            records
+            .Select(x => (Record: x, Day: new DateOnly(x.Year, x.Month ?? 1, x.Day ?? 1)))
+            .Where(x => x.Day >= firstDay && x.Day <= lastDay)
+            .ToLookup(x => Math.Min((x.Day.DayNumber - firstDay.DayNumber) / cupSize, cupSegments.Length - 1), x => x.Record);
+
         var cups =
             cupSegments
             .Select(
-                x =>
+                (x, index) =>
                 new Cup
                 {
                     FirstDayInCup = x.Start,
                     LastDayInCup = x.End,
-                    DataRecords = records.Where(y => DataRecordFallsInInclusiveRange(y, x.Start, x.End)).ToArray(),
+                    DataRecords = recordsBySegment[index].ToArray(),
                     ExpectedDataRecordsInCup = DateHelpers.CountDaysInRange(x.Start, x.End),
                 });
 
@@ -368,10 +378,20 @@ public static class Binner
         return d >= start && d <= end;
     }
 
+    private static BinIdentifier GetYearBinIdentifier(short year, Dictionary<short, BinIdentifier> yearIdentifiers)
+    {
+        if (!yearIdentifiers.TryGetValue(year, out var identifier))
+        {
+            identifier = new YearBinIdentifier(year);
+            yearIdentifiers[year] = identifier;
+        }
+
+        return identifier;
+    }
+
     private static BinIdentifier GetBinIdentifier(DataRecord dp, BinGranularities binningRule)
     {
-        // TODO: Notice that (for example) for a year with 365 data records, we will allocate 365 otherwise identical year bin identifiers.
-        // We could cache them centrally and re-use to reduce allocations.
+        // TODO: Identifiers other than years are still allocated once per data record. They could be re-used in the same way.
         return binningRule switch
         {
             BinGranularities.ByYear => new YearBinIdentifier(dp.Year),

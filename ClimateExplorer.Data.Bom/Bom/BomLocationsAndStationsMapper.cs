@@ -160,7 +160,9 @@ public static class BomLocationsAndStationsMapper
             }
 
             var id = match.Groups["id"].Value;
-            var name = match.Groups["name"].Value.Trim();
+
+            // BomFtpDataSetDownloader derives a station's FTP folder from its name, and BOM's folders leave out a final "AWS"
+            var name = Regex.Replace(match.Groups["name"].Value.Trim(), @" AWS(?=\)?$)", string.Empty);
             var height = match.Groups["height"].Value;
 
             stationDetails[id] = (

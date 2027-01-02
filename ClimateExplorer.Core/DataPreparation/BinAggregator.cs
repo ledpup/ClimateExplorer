@@ -53,9 +53,9 @@ public static class BinAggregator
 
     private static double? WeightedMean(IEnumerable<ContainerAggregate> data)
     {
-        var containersWithData = data.Where(x => x.Value.HasValue);
+        var containersWithData = data.Where(x => x.Value.HasValue).ToArray();
 
-        if (!containersWithData.Any())
+        if (containersWithData.Length == 0)
         {
             return null;
         }

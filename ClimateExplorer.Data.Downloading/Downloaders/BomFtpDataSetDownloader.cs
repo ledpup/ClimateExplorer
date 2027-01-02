@@ -12,23 +12,24 @@ using static ClimateExplorer.Core.Enums;
 /// <summary>
 /// Brings a published BOM station archive up to date from BOM's daily station tables on its anonymous FTP server,
 /// appending only the days after each entry's last record, in the same row format as the Climate Data Online files
-/// the archive was built from. The full history still comes from CDO via the batch tools. See
+/// the archive was built from. See
 /// docs/design/2026-10-21-03-bom-ftp-daily-refresh-plan.md.
 /// </summary>
 public sealed class BomFtpDataSetDownloader(
     IBomDailyTableSource tableSource,
     DataSetSourceFileStore sourceFileStore,
     TimeProvider timeProvider,
-    string? stationMetadataFolder = null) : IDataSetDownloader
+    string? stationMetadataFolder = null,
+    int maximumMonths = BomFtpDataSetDownloader.DefaultMaximumMonths) : IDataSetDownloader
 {
+    /// <summary>A gap longer than this is left for ClimateExplorer.Data.Bom, which looks back further.</summary>
+    public const int DefaultMaximumMonths = 24;
+
     private const string TablesPath = "/anon/gen/clim_data/IDCKWCDEA0/tables";
 
     // The second line of each table's column header, checked so a change to the table layout fails the download
     // instead of reading the wrong columns.
     private const string ExpectedColumns = ",,Transpiration,Rain,Evaporation,Maximum,Minimum,Relative,Relative,10m Wind,Solar";
-
-    // A gap longer than this is left for the batch tools to fill.
-    private const int MaximumMonths = 24;
 
     private readonly string stationMetadataFolder = stationMetadataFolder ?? Path.Combine("MetaData", "Station");
 
@@ -69,7 +70,8 @@ public sealed class BomFtpDataSetDownloader(
 
         var stationId = stationIds[0];
         var folder = GetTableFolder(stationId, await GetStationNameAsync(request.DataSetDefinition, stationId));
-        var entries = ReadEntries(sourceFileStore.ResolvePath(request.RelativePath));
+        var publishedPath = sourceFileStore.ResolvePath(request.RelativePath);
+        var entries = ReadEntries(publishedPath);
 
         var measurements = request.Measurements.Select(x => x.MeasurementDefinition).ToList();
         var lastDates = measurements.ToDictionary(
@@ -77,6 +79,7 @@ public sealed class BomFtpDataSetDownloader(
             x => GetLastDate(x, entries.GetValueOrDefault(GetEntryPath(x, stationId)) ?? []));
         var rows = await DownloadRowsAsync(folder, lastDates.Values.Min(), cancellationToken);
 
+        var hasNewLines = false;
         foreach (var measurement in measurements)
         {
             var entryPath = GetEntryPath(measurement, stationId);
@@ -84,12 +87,21 @@ public sealed class BomFtpDataSetDownloader(
             var newLines = rows
                 .Where(x => lastDate is null || x.Date > lastDate)
                 .Select(x => FormatRow(measurement.DataType, stationId, x))
-                .OfType<string>();
+                .OfType<string>()
+                .ToList();
+            hasNewLines |= newLines.Count > 0;
             entries[entryPath] = [.. entries.GetValueOrDefault(entryPath) ?? [], .. newLines];
         }
 
         var candidatePath = DataSetDownloadPath.Resolve(temporaryDirectory, request.RelativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(candidatePath)!);
+        if (!hasNewLines)
+        {
+            // Keep the archive byte for byte: zipping the same rows again would show it as changed in git.
+            File.Copy(publishedPath, candidatePath);
+            return new DataSetDownloadArtifact(candidatePath);
+        }
+
         await using var archiveStream = new FileStream(candidatePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.Asynchronous);
         using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Create, leaveOpen: false);
         foreach (var (entryPath, lines) in entries)
@@ -180,9 +192,9 @@ public sealed class BomFtpDataSetDownloader(
         var lastMonth = new DateOnly(today.Year, today.Month, 1);
         var firstDay = lastDate?.AddDays(1) ?? today;
         var firstMonth = new DateOnly(firstDay.Year, firstDay.Month, 1);
-        if (firstMonth < lastMonth.AddMonths(1 - MaximumMonths))
+        if (firstMonth < lastMonth.AddMonths(1 - maximumMonths))
         {
-            firstMonth = lastMonth.AddMonths(1 - MaximumMonths);
+            firstMonth = lastMonth.AddMonths(1 - maximumMonths);
         }
 
         var name = folder[(folder.IndexOf('/') + 1)..];
@@ -190,7 +202,7 @@ public sealed class BomFtpDataSetDownloader(
         var tableFound = false;
         for (var month = firstMonth; month <= lastMonth; month = month.AddMonths(1))
         {
-            var content = await tableSource.DownloadAsync($"{TablesPath}/{folder}/{name}-{month:yyyyMM}.csv", cancellationToken);
+            var content = await tableSource.DownloadAsync(GetTablePath(month), cancellationToken);
             if (content == null)
             {
                 // The newest month's table may not be published yet. Any earlier month missing would leave a silent
@@ -212,12 +224,16 @@ public sealed class BomFtpDataSetDownloader(
             rows.AddRange(ParseRows(content));
         }
 
-        if (!tableFound)
+        // BOM adds a month's table with its first day's observations, so a station that is up to date to the end of last
+        // month has nothing to download at the start of this one. Last month's table shows the station is still covered.
+        if (!tableFound && await tableSource.DownloadAsync(GetTablePath(lastMonth.AddMonths(-1)), cancellationToken) == null)
         {
             throw new InvalidDataException($"BOM publishes no daily table at '{folder}' for {firstMonth:yyyy-MM} to {lastMonth:yyyy-MM}.");
         }
 
         return rows;
+
+        string GetTablePath(DateOnly month) => string.Create(CultureInfo.InvariantCulture, $"{TablesPath}/{folder}/{name}-{month:yyyyMM}.csv");
     }
 
     private static IEnumerable<DailyRow> ParseRows(string content)
