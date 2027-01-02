@@ -10,6 +10,11 @@ using static ClimateExplorer.Core.Enums;
 // this is pure data - what each domain measures and how it's labelled - not behaviour.
 public sealed partial class RecentObservationsCalculator
 {
+    // Shared by the metrics that describe the same daily series, so calendar years are binned once per
+    // series instead of once per metric. Declared first because the metrics below read them.
+    private static readonly Func<DailyObservation, double?> SelectDailyMax = x => x.Max;
+    private static readonly Func<DailyObservation, double?> SelectDailyMin = x => x.Min;
+
     private static readonly Metric MeanTemperatureMetric = new(
         "temp.mean",
         "Mean",
@@ -24,7 +29,7 @@ public sealed partial class RecentObservationsCalculator
         "temp.max",
         "Maximum",
         "Average maximum",
-        x => x.Max,
+        SelectDailyMax,
         MetricAggregation.Mean,
         UnitOfMeasure.DegreesCelsius,
         "Average maximum",
@@ -34,7 +39,7 @@ public sealed partial class RecentObservationsCalculator
         "temp.min",
         "Minimum",
         "Average minimum",
-        x => x.Min,
+        SelectDailyMin,
         MetricAggregation.Mean,
         UnitOfMeasure.DegreesCelsius,
         "Average minimum",
@@ -44,7 +49,7 @@ public sealed partial class RecentObservationsCalculator
         "temp.daily-max-high",
         "Highest daily max",
         "Highest daily max",
-        x => x.Max,
+        SelectDailyMax,
         MetricAggregation.Max,
         UnitOfMeasure.DegreesCelsius,
         "Highest daily maximum",
@@ -54,7 +59,7 @@ public sealed partial class RecentObservationsCalculator
         "temp.daily-max-low",
         "Lowest daily max",
         "Lowest daily max",
-        x => x.Max,
+        SelectDailyMax,
         MetricAggregation.Min,
         UnitOfMeasure.DegreesCelsius,
         "Lowest daily maximum",
@@ -64,7 +69,7 @@ public sealed partial class RecentObservationsCalculator
         "temp.daily-min-high",
         "Highest daily min",
         "Highest daily min",
-        x => x.Min,
+        SelectDailyMin,
         MetricAggregation.Max,
         UnitOfMeasure.DegreesCelsius,
         "Highest daily minimum",
@@ -74,7 +79,7 @@ public sealed partial class RecentObservationsCalculator
         "temp.daily-min-low",
         "Lowest daily min",
         "Lowest daily min",
-        x => x.Min,
+        SelectDailyMin,
         MetricAggregation.Min,
         UnitOfMeasure.DegreesCelsius,
         "Lowest daily minimum",
@@ -88,7 +93,7 @@ public sealed partial class RecentObservationsCalculator
         "temp.daily-max-high",
         "Maximum",
         "Maximum",
-        x => x.Max,
+        SelectDailyMax,
         MetricAggregation.Max,
         UnitOfMeasure.DegreesCelsius,
         "Maximum",
@@ -98,7 +103,7 @@ public sealed partial class RecentObservationsCalculator
         "temp.daily-min-low",
         "Minimum",
         "Minimum",
-        x => x.Min,
+        SelectDailyMin,
         MetricAggregation.Min,
         UnitOfMeasure.DegreesCelsius,
         "Minimum",

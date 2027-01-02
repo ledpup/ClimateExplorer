@@ -81,10 +81,10 @@ public static class ClimateDataHelper
                 SeriesValueOptions.Value,
                 [spec],
                 SeriesDerivationTypes.ReturnSingleSeries,
-                1.0f,
-                1.0f,
-                0.7f,
-                14,
+                YearlyBinningDefaults.RequiredBinDataProportion,
+                YearlyBinningDefaults.RequiredBucketDataProportion,
+                YearlyBinningDefaults.RequiredCupDataProportion,
+                YearlyBinningDefaults.CupSize,
                 SeriesTransformations.Identity);
 
         return series!;

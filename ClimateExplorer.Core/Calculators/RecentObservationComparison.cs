@@ -4,7 +4,11 @@ public static class RecentObservationComparison
 {
     private const double Tolerance = 0.0000001d;
 
-    public static RecentObservationComparisonResult? Rank(double value, IEnumerable<double?> historicalValues)
+    /// <summary>Ranks a value against historical ones, and compares it with their average.</summary>
+    /// <param name="value">The value to rank.</param>
+    /// <param name="historicalValues">The values to rank it against.</param>
+    /// <param name="historicalAverage">The average to compare with, if it isn't simply the average of <paramref name="historicalValues"/>.</param>
+    public static RecentObservationComparisonResult? Rank(double value, IEnumerable<double?> historicalValues, double? historicalAverage = null)
     {
         var values = historicalValues
             .Where(x => x.HasValue && double.IsFinite(x.Value))
@@ -22,7 +26,7 @@ public static class RecentObservationComparison
         var lowPercentile = higherCount / (double)(values.Count + 1) * 100d;
         var max = values.Max();
         var min = values.Min();
-        var average = values.Average();
+        var average = historicalAverage ?? values.Average();
 
         return new RecentObservationComparisonResult
         {

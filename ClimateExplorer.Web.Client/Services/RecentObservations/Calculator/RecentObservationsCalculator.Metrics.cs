@@ -12,7 +12,7 @@ using static ClimateExplorer.Core.Enums;
 // and domain instances live in RecentObservationsCalculator.MetricDefinitions.cs.
 public sealed partial class RecentObservationsCalculator
 {
-    private static IReadOnlyDictionary<string, MetricObservationValue> ComputeMetrics(IReadOnlyList<DailyObservation> records, MetricDomain domain)
+    private static IReadOnlyDictionary<string, MetricObservationValue> ComputeMetrics(IReadOnlyList<DailyObservation> records, MetricDomain domain, bool isCalendarYear = false)
     {
         var result = new Dictionary<string, MetricObservationValue>();
 
@@ -25,7 +25,7 @@ public sealed partial class RecentObservationsCalculator
 
             if (values.Count > 0)
             {
-                result[metric.Key] = Aggregate(values, metric.Aggregation);
+                result[metric.Key] = isCalendarYear ? AggregateCalendarYear(values, metric.Aggregation) : Aggregate(values, metric.Aggregation);
             }
         }
 

@@ -50,17 +50,25 @@ public sealed partial class RecentObservationsCalculator
 
     private sealed record PreviousDayPeriod<TRecord>(TRecord Record, string Title, int Offset);
 
+    /// <param name="OwnYearValue">The shown period's own value, where it counts towards the average. Only calendar
+    /// years have one, because the climate stripe's average covers every year. A year is never ranked against itself.</param>
     private sealed record HistoricalValues(
         List<HistoricalPeriodValue> PeriodValues,
         int? StartYear,
         string? UnavailableReason,
-        int MinimumRankSampleSize)
+        int MinimumRankSampleSize,
+        HistoricalPeriodValue? OwnYearValue = null)
     {
         public List<double?> Values => [.. PeriodValues.Select(x => x.Value)];
 
         public List<double> FiniteValues => [.. PeriodValues
             .Where(x => x.Value.HasValue && double.IsFinite(x.Value.Value))
             .Select(x => x.Value!.Value)];
+
+        /// <summary>The values behind the historical average and its typical variation.</summary>
+        public List<double> ValuesInAverage => OwnYearValue?.Value is { } ownValue && double.IsFinite(ownValue)
+            ? [.. FiniteValues, ownValue]
+            : FiniteValues;
 
         public int ComparablePeriodCount => PeriodValues.Count(x => x.Value.HasValue && double.IsFinite(x.Value.Value));
 

@@ -27,8 +27,8 @@ public sealed partial class RecentObservationsCalculator
             };
         }
 
-        var average = values.Average();
-        var standardDeviation = StandardDeviationCalculator.PopulationStandardDeviation(values);
+        var average = distribution.ValuesInAverage.Average();
+        var standardDeviation = StandardDeviationCalculator.PopulationStandardDeviation(distribution.ValuesInAverage);
         var score = standardDeviation is > 0d
             ? (currentValue.Value.Value - average) / standardDeviation.Value
             : (double?)null;
