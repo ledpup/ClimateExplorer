@@ -34,3 +34,8 @@ filled years. `/climate-record` extends the series through the current, incomple
 1. Run **ClimateExplorer.DataPipeline** (will create the GCHNd zip files - CachingTool will almost certainly break if you forget this step)
 1. Run **ClimateExplorer.WebApi**
     - Run **ClimateExplorer.CachingTool** (re-creates all the long-term cache files; requires ClimateExplorer.WebApi to be running)
+
+## After deploying:
+
+1. Once the API has deployed, delete the contents of the `cache` folder on the production API server. Leave `cache-longterm` alone, because it's deployed with the new data. Saved responses for datasets without a downloader, such as ACORN-SAT, are never checked against the new files, so charts and climate stripes could keep showing last year's data. ClimateExplorer.CachingTool can't do this, because it only works on the local copy.
+1. If a climate stripe still ends in the wrong year, restart the Web app, which also caches responses in memory.
