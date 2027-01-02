@@ -11,9 +11,10 @@ using static ClimateExplorer.Core.Enums;
 
 /// <summary>
 /// Replaces a BOM station archive with the station's full history from Climate Data Online. Downloads one file at a
-/// time, because CDO fails parallel requests, waiting <paramref name="delayBetweenDownloads"/> after each.
+/// time, because CDO fails parallel requests, waiting <paramref name="delayBetweenDownloads"/> after each. Files still
+/// held in <paramref name="localCopies"/>, when given, aren't downloaded again.
 /// </summary>
-public sealed class BomDataSetDownloader(BomDailyDataClient client, TimeSpan delayBetweenDownloads = default) : IDataSetDownloader
+public sealed class BomDataSetDownloader(BomDailyDataClient client, TimeSpan delayBetweenDownloads = default, BomLocalCopies? localCopies = null) : IDataSetDownloader
 {
     private readonly BomDailyDataClient client = client;
 
@@ -35,8 +36,7 @@ public sealed class BomDataSetDownloader(BomDailyDataClient client, TimeSpan del
         var contents = new Dictionary<DataType, string>();
         foreach (var dataType in dataTypes)
         {
-            contents.Add(dataType, await client.DownloadCsvAsync(stationId, GetObservationCode(dataType), cancellationToken));
-            await Task.Delay(delayBetweenDownloads, cancellationToken);
+            contents.Add(dataType, await GetCsvAsync(stationId, GetObservationCode(dataType), cancellationToken));
         }
 
         contents.Add(DataType.TempMean, CreateMeanTemperature(request, stationId, contents[DataType.TempMax], contents[DataType.TempMin]));
@@ -57,6 +57,23 @@ public sealed class BomDataSetDownloader(BomDailyDataClient client, TimeSpan del
         }
 
         return new DataSetDownloadArtifact(candidatePath);
+    }
+
+    private async Task<string> GetCsvAsync(string stationId, BomDailyObservationCode observationCode, CancellationToken cancellationToken)
+    {
+        if (localCopies != null && await localCopies.GetAsync(stationId, observationCode, cancellationToken) is { } localCopy)
+        {
+            return localCopy;
+        }
+
+        var content = await client.DownloadCsvAsync(stationId, observationCode, cancellationToken);
+        if (localCopies != null)
+        {
+            await localCopies.SaveAsync(stationId, observationCode, content, cancellationToken);
+        }
+
+        await Task.Delay(delayBetweenDownloads, cancellationToken);
+        return content;
     }
 
     private static BomDailyObservationCode GetObservationCode(DataType dataType)

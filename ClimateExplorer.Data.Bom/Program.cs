@@ -50,7 +50,8 @@ static async Task AppendUnadjustedYearsToAcornSat()
 // Brings each open station's SourceData\BOM\[station].zip up to date. Most get the days since their last record, from
 // BOM's daily tables on its anonymous FTP server; those in cdoStationIds are replaced with their full history from CDO.
 // The stations come from the web API's committed metadata, not the Output folder above. Stations that already hold
-// yesterday's record are skipped, so an interrupted run can just be started again.
+// yesterday's record are skipped, so an interrupted run can just be started again. Files from CDO are kept in
+// download-cache\cdo and reused for 24 hours; delete them to download again sooner.
 static async Task UpdateStationArchives(string[] cdoStationIds, ILoggerFactory loggerFactory)
 {
     // The web API only looks back 24 months. Look further here, so a station that has fallen behind has no gap.
@@ -59,7 +60,8 @@ static async Task UpdateStationArchives(string[] cdoStationIds, ILoggerFactory l
     var sourceFileStore = new DataSetSourceFileStore(Folders.SourceDataFolder);
     using var cdoHttpClient = BomHttpClientFactory.CreateBomHttpClient();
     var ftpDownloader = new BomFtpDataSetDownloader(new BomFtpDailyTableSource(), sourceFileStore, TimeProvider.System, Path.Combine(Folders.MetaDataFolder, "Station"), maximumMonths);
-    var cdoDownloader = new BomDataSetDownloader(new BomDailyDataClient(cdoHttpClient), delayBetweenDownloads: TimeSpan.FromSeconds(5));
+    var cdoLocalCopies = new BomLocalCopies(Path.Combine("download-cache", "cdo"), TimeProvider.System);
+    var cdoDownloader = new BomDataSetDownloader(new BomDailyDataClient(cdoHttpClient), delayBetweenDownloads: TimeSpan.FromSeconds(5), cdoLocalCopies);
 
     var assetResolver = new DataSetSourceAssetResolver(Path.Combine(Folders.MetaDataFolder, "DataFileMapping"));
     var bomAssets = (await assetResolver.ResolveAllAsync(CancellationToken.None)).Where(x => x.DownloaderKey == ftpDownloader.Key).ToList();
