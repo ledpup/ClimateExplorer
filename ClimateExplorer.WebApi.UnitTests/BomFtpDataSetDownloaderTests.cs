@@ -125,6 +125,24 @@ public sealed class BomFtpDataSetDownloaderTests
     }
 
     [TestMethod]
+    public async Task DownloadAsync_UpToDateAndNewestMonthTableNotPublishedYet_KeepsArchiveUnchanged()
+    {
+        var request = await ResolveStationRequest();
+        WritePublishedArchive(lastDate: new DateOnly(2026, 9, 30));
+        var tables = new StubTableSource(new Dictionary<string, string>
+        {
+            [SeptemberTablePath] = OctoberTable.Replace("/10/2026", "/09/2026", StringComparison.Ordinal),
+        });
+
+        var artifact = await CreateDownloader(tables).DownloadAsync(request, workspace, CancellationToken.None);
+
+        CollectionAssert.AreEqual(new[] { OctoberTablePath, SeptemberTablePath }, tables.RequestedPaths);
+        CollectionAssert.AreEqual(
+            await File.ReadAllBytesAsync(Path.Combine(publishedRoot, "BOM", "001019.zip")),
+            await File.ReadAllBytesAsync(artifact.CandidateFilePath));
+    }
+
+    [TestMethod]
     [DataRow(BomFtpDataSetDownloader.DefaultMaximumMonths, "202411")]
     [DataRow(60, "202409")]
     public async Task DownloadAsync_GapLongerThanDefaultLimit_StartsFromMaximumMonths(int maximumMonths, string expectedFirstMonth)
