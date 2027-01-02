@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using ClimateExplorer.Core.Model;
 using ClimateExplorer.WebApiClient.Services;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Internal;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 [TestClass]
@@ -94,6 +95,24 @@ public sealed class DataServiceTests
         StringAssert.Contains(exception.Message, "missing location");
     }
 
+    [TestMethod]
+    public async Task GetLocations_CachedLongerThanCacheDuration_FetchesAgain()
+    {
+        var clock = new StubClock();
+        var cache = new MemoryCache(new MemoryCacheOptions { Clock = clock });
+        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]") });
+        var dataService = CreateDataService(handler, cache);
+
+        await dataService.GetLocations();
+        clock.UtcNow += DataService.CacheDuration - TimeSpan.FromMinutes(1);
+        await dataService.GetLocations();
+        Assert.HasCount(1, handler.Requests);
+
+        clock.UtcNow += TimeSpan.FromMinutes(2);
+        await dataService.GetLocations();
+        Assert.HasCount(2, handler.Requests);
+    }
+
     private static DataService CreateDataService(StubHttpMessageHandler handler, IMemoryCache cache)
     {
         return new DataService(
@@ -108,6 +127,11 @@ public sealed class DataServiceTests
             Content = new StringContent(
                 JsonSerializer.Serialize(metadata, new JsonSerializerOptions(JsonSerializerDefaults.Web))),
         };
+    }
+
+    private sealed class StubClock : ISystemClock
+    {
+        public DateTimeOffset UtcNow { get; set; } = new(2027, 1, 2, 0, 0, 0, TimeSpan.Zero);
     }
 
     private sealed class StubHttpMessageHandler : HttpMessageHandler
