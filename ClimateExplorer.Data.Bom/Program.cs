@@ -20,8 +20,11 @@ AcornSatDownloader.DownloadAndExtractData("acorn_sat_v2.7.0_daily_tmin", Path.Co
 await BomLocationsAndStationsMapper.BuildAcornSatLocationsFromMetaDataAsync(Guid.Parse("E5EEA4D6-5FD5-49AB-BF85-144A8921111E"), "_Australia_unadjusted");
 await BomLocationsAndStationsMapper.BuildAcornSatAdjustedDataFileMappingAsync(Guid.Parse("b13afcaf-cdbc-4267-9def-9629c8066321"), @"Output\DataFileMapping\DataFileMapping_Australia_unadjusted.json", "_Australia_adjusted");
 
-// Stations that are still reporting but have no table on BOM's FTP server. Climate Data Online (CDO) is the only place
-// to get them. BOM asks automated clients not to use CDO, so add a station only if it has no FTP table.
+// Stations to get from Climate Data Online (CDO) instead of BOM's FTP server. The FTP tables are BOM's evapotranspiration
+// product, which appears to cover only automatic weather stations, so manually observed stations have no current table.
+// The exception is 001019 (Kalumburu): it has an FTP table, but with days missing that CDO has.
+// BOM asks automated clients not to use CDO, so add a station only if its FTP table is missing or has gaps like these.
+// See docs/notes/2027-01-02-01-bom-stations-without-ftp-tables.md for the reason for each station.
 string[] cdoStationIds = ["001019", "010092", "018044", "026026", "034084", "036007", "038003", "056242", "080023", "085072"];
 
 await UpdateStationArchives(cdoStationIds, loggerFactory);
