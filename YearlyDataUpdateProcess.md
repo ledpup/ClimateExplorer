@@ -38,4 +38,4 @@ filled years. `/climate-record` extends the series through the current, incomple
 ## After deploying:
 
 1. Once the API has deployed, delete the contents of the `cache` folder on the production API server. Leave `cache-longterm` alone, because it's deployed with the new data. Saved responses for datasets without a downloader, such as ACORN-SAT, are never checked against the new files, so charts and climate stripes could keep showing last year's data. ClimateExplorer.CachingTool can't do this, because it only works on the local copy.
-1. If a climate stripe still ends in the wrong year, restart the Web app, which also caches responses in memory.
+1. The Web app keeps the location list (temperature trends, warming anomalies, trend scores) in memory for up to an hour, so a location's dashboard fields can show last year's values until then. Restart the Web app after the API has deployed to update them straight away. A browser tab opened before the deployment needs a refresh.

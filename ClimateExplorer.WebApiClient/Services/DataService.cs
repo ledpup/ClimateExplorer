@@ -19,6 +19,13 @@ public class DataService : IDataService
     /// </summary>
     public const int CacheSizeLimit = 20;
 
+    /// <summary>
+    /// How long a cached response is reused. On the Web server the cache is shared by every visitor and lives as
+    /// long as the process, so without a limit a response fetched before an API deployment would be served until
+    /// the Web app restarted.
+    /// </summary>
+    public static readonly TimeSpan CacheDuration = TimeSpan.FromHours(1);
+
     private readonly HttpClient httpClient;
     private readonly IMemoryCache memoryCache;
     private readonly JsonSerializerOptions jsonSerializerOptions;
@@ -38,14 +45,10 @@ public class DataService : IDataService
         return memoryCache.TryGetValue(key, out var value) ? value as T : null;
     }
 
-    private void SetCached<T>(string key, T val, TimeSpan? expiration = null)
+    private void SetCached<T>(string key, T val)
         where T : class
     {
-        var options = new MemoryCacheEntryOptions { Size = 1 };
-        if (expiration.HasValue)
-        {
-            options.AbsoluteExpirationRelativeToNow = expiration.Value;
-        }
+        var options = new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = CacheDuration };
 
         memoryCache.Set(key, val, options);
     }
