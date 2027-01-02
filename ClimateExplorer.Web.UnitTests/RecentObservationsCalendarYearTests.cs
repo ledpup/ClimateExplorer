@@ -13,7 +13,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using static ClimateExplorer.Core.Enums;
 
-/// <summary>A calendar year tile must show the same mean and anomaly as the climate stripe does for that year.</summary>
+/// <summary>A calendar year tile must show the same mean and anomaly as the climate stripe does for that year.
+/// A year to date is worked out the same way, up to the same day of every year.</summary>
 [TestClass]
 public class RecentObservationsCalendarYearTests
 {
@@ -88,7 +89,77 @@ public class RecentObservationsCalendarYearTests
         Assert.AreEqual(new DateOnly(2020, 1, 20), highest.RecordHigh!.Date);
     }
 
-    private static async Task<RecentObservationTileViewModel> GetYearTile(List<DataRecord> records, int year, ComparisonEndMode comparisonEndMode = ComparisonEndMode.FullDataset)
+    [TestMethod]
+    public async Task Calculate_YearToDateMissingWinterDays_IsNotSkewedByGaps()
+    {
+        var cutOff = new DateOnly(2026, 8, 15);
+        var complete = CreateRecords(2015, _ => true);
+        var gappy = CreateRecords(2015, date => date.Year != 2026 || date.Month is not (6 or 7) || date.Day % 14 > 3);
+
+        var expected = GetAverageMetric(await GetYearTile(complete, 2026, referenceDate: cutOff));
+        var actual = GetAverageMetric(await GetYearTile(gappy, 2026, referenceDate: cutOff));
+        var plainAverage = gappy.Where(x => x.Year == 2026 && x.Date <= cutOff).Average(x => x.Value!.Value);
+
+        Assert.AreEqual(expected.CurrentValue!.Value, actual.CurrentValue!.Value, 0.03);
+        Assert.IsGreaterThan(expected.CurrentValue.Value + 0.05, plainAverage);
+    }
+
+    [TestMethod]
+    public async Task Calculate_YearToDate_ComparesSamePartOfEachYear()
+    {
+        // The same values on the same days every year, and much hotter after the cut-off.
+        var records = CreateRecords(2015, _ => true);
+        records.ForEach(x => x.Value = x.Month > 8 || (x.Month == 8 && x.Day > 15) ? 50d : x.Month + (x.Day / 100d));
+        records.RemoveAll(x => x.Month == 2 && x.Day == 29);
+
+        // A leap year's blocks fall a day earlier after February, so only compare with the other common years.
+        records.RemoveAll(x => DateTime.IsLeapYear(x.Year));
+
+        var tile = await GetYearTile(records, 2026, referenceDate: new DateOnly(2026, 8, 15));
+        var average = GetAverageMetric(tile);
+
+        Assert.AreEqual("2026 to date", tile.PeriodTitle);
+        Assert.AreEqual(8, tile.ComparablePeriodCount);
+        Assert.AreEqual(0d, average.Anomaly!.Value, 1e-9);
+    }
+
+    [TestMethod]
+    public async Task Calculate_YearToDate_LeavesOutOnlyYearsWithGapBeforeCutOff()
+    {
+        // 2018 has a whole cup missing before the cut-off, 2019 one after it.
+        var records = CreateRecords(2015, date => date.DayOfYear is < 155 or > 168 || date.Year != 2018);
+        records.RemoveAll(x => x.Year == 2019 && x.Month == 11);
+
+        var tile = await GetYearTile(records, 2026, referenceDate: new DateOnly(2026, 8, 15));
+
+        Assert.AreEqual(10, tile.ComparablePeriodCount);
+        Assert.IsTrue(tile.MetricGroups.SelectMany(x => x.Metrics).All(x => x.ComparablePeriodCount == 10));
+    }
+
+    [TestMethod]
+    public async Task Calculate_YearToDateEndingOnLeapDay_IncludesCommonYears()
+    {
+        var tile = await GetYearTile(CreateRecords(2015, _ => true), 2024, referenceDate: new DateOnly(2024, 2, 29));
+
+        Assert.AreEqual(11, tile.ComparablePeriodCount);
+    }
+
+    [TestMethod]
+    public async Task Calculate_YearToDateOnSecondLastDay_DiffersFromFullYearByOneDay()
+    {
+        var records = CreateRecords(2015, date => date.Year != 2026 || date.Month is not (6 or 7) || date.Day % 14 > 3);
+
+        var toDate = GetAverageMetric(await GetYearTile(records, 2026, referenceDate: LastDay.AddDays(-1)));
+        var fullYear = GetAverageMetric(await GetYearTile(records, 2026));
+
+        Assert.AreEqual(fullYear.CurrentValue!.Value, ((toDate.CurrentValue!.Value * 364) + records[^1].Value!.Value) / 365, 1e-9);
+    }
+
+    private static async Task<RecentObservationTileViewModel> GetYearTile(
+        List<DataRecord> records,
+        int year,
+        ComparisonEndMode comparisonEndMode = ComparisonEndMode.FullDataset,
+        DateOnly? referenceDate = null)
     {
         // Maximum and minimum are the same series, so the daily mean is too.
         var dataService = new Mock<IDataService>();
@@ -103,6 +174,7 @@ public class RecentObservationsCalendarYearTests
             dataSet,
             new RecentObservationsOptions
             {
+                ReferenceDate = referenceDate,
                 ComparisonEndMode = comparisonEndMode,
                 PreviousDayCount = 1,
                 PreviousMonthCount = 0,

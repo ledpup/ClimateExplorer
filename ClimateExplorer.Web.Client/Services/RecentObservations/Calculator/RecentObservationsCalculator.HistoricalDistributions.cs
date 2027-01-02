@@ -161,7 +161,7 @@ public sealed partial class RecentObservationsCalculator
         ComparisonEndMode comparisonEndMode,
         int minimumRankSampleSize)
     {
-        var periodValues = GetOrBuildEquivalentPeriodValues(history, period.StartDate, period.EndDate, metrics);
+        var periodValues = GetOrBuildEquivalentPeriodValues(history, period, metrics);
         var isCalendarYear = IsFullCalendarYear(period.StartDate, period.EndDate);
         var result = new Dictionary<string, HistoricalValues>();
 
@@ -185,16 +185,18 @@ public sealed partial class RecentObservationsCalculator
     // See the equivalentPeriodValuesCache field for why this is memoized per history instance.
     private IReadOnlyDictionary<string, List<HistoricalPeriodValue>> GetOrBuildEquivalentPeriodValues(
         HistoricalDailySeries history,
-        DateOnly templateStart,
-        DateOnly templateEnd,
+        PeriodObservation period,
         IReadOnlyList<Metric> metrics)
     {
+        var (templateStart, templateEnd) = (period.StartDate, period.EndDate);
         var cacheForHistory = equivalentPeriodValuesCache.GetOrCreateValue(history);
+
+        // The key needs no period kind: only year tiles start on 1 January and end after that month.
         var key = new EquivalentPeriodCacheKey(templateStart.Month, templateStart.Day, templateEnd.Month, templateEnd.Day);
         if (!cacheForHistory.TryGetValue(key, out var periodValues))
         {
-            periodValues = IsFullCalendarYear(templateStart, templateEnd)
-                ? BuildCalendarYearValues(history, metrics)
+            periodValues = period.Kind == RecentObservationPeriodKind.Year
+                ? BuildYearValues(history, templateEnd, metrics)
                 : BuildEquivalentPeriodValues(history, templateStart, templateEnd, metrics);
             cacheForHistory[key] = periodValues;
         }

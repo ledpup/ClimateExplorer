@@ -2,7 +2,7 @@ namespace ClimateExplorer.Core.DataPreparation;
 
 /// <summary>
 /// How a year of daily data is turned into one value, and when it has too many gaps to count. Shared by the climate
-/// stripe and the calendar year tiles in recent observations, so that both show the same figures for a year.
+/// stripe and the year tiles in recent observations, so that both show the same figures for a full year.
 /// </summary>
 public static class YearlyBinningDefaults
 {

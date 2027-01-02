@@ -6,8 +6,15 @@ using static ClimateExplorer.Core.Enums;
 
 public static class Binner
 {
-    public static RawBin[] ApplyBinningRules(DataRecord[] dataRecords, BinGranularities binningRule, int cupSize, DataResolution dataResolution)
+    /// <param name="yearCutOff">For daily data binned by year, the day to end every year on, so that a year to date can
+    /// be compared with the same part of other years. Later records are ignored. Only its month and day matter.</param>
+    public static RawBin[] ApplyBinningRules(DataRecord[] dataRecords, BinGranularities binningRule, int cupSize, DataResolution dataResolution, DateOnly? yearCutOff = null)
     {
+        if (yearCutOff.HasValue && (binningRule != BinGranularities.ByYear || dataResolution != DataResolution.Daily))
+        {
+            throw new ArgumentException("Only daily data binned by year can be cut off.", nameof(yearCutOff));
+        }
+
         // Every record in a year has the same identifier, so build each one once.
         var yearIdentifiers = new Dictionary<short, BinIdentifier>();
 
@@ -22,7 +29,7 @@ public static class Binner
                 new RawBin()
                 {
                     Identifier = x.Key,
-                    Buckets = BuildBucketsForBin(binningRule, x, cupSize, dataResolution),
+                    Buckets = BuildBucketsForBin(binningRule, x, cupSize, dataResolution, yearCutOff),
                 })
             .ToArray();
     }
@@ -48,14 +55,15 @@ public static class Binner
         BinGranularities binningRule,
         IGrouping<BinIdentifier, DataRecord> bin,
         int cupSize,
-        DataResolution dataResolution)
+        DataResolution dataResolution,
+        DateOnly? yearCutOff)
     {
         switch (binningRule)
         {
             case BinGranularities.ByYear:
             case BinGranularities.ByYearAndMonth:
             case BinGranularities.ByYearAndWeek:
-                return BuildBucketsForGaplessBin(bin, cupSize, dataResolution);
+                return BuildBucketsForGaplessBin(bin, cupSize, dataResolution, yearCutOff);
 
             case BinGranularities.ByMonthOnly:
                 return BuildBucketsForMonth(bin, cupSize, dataResolution);
@@ -318,7 +326,8 @@ public static class Binner
     private static Bucket[] BuildBucketsForGaplessBin(
         IGrouping<BinIdentifier, DataRecord> bin,
         int cupSize,
-        DataResolution dataResolution)
+        DataResolution dataResolution,
+        DateOnly? yearCutOff)
     {
         var binIdentifier = bin.Key as BinIdentifierForGaplessBin;
 
@@ -337,7 +346,7 @@ public static class Binner
                 cups =
                     BuildCupsForDataRecordRange(
                         binIdentifier.FirstDayInBin,
-                        binIdentifier.LastDayInBin,
+                        yearCutOff.HasValue ? GetCutOffInYear(binIdentifier.FirstDayInBin.Year, yearCutOff.Value) : binIdentifier.LastDayInBin,
                         bin.ToArray(),
                         cupSize);
 
@@ -369,6 +378,12 @@ public static class Binner
             .ToArray();
 
         return buckets;
+    }
+
+    // 29 February becomes the 28th in years that don't have one.
+    private static DateOnly GetCutOffInYear(int year, DateOnly cutOff)
+    {
+        return new DateOnly(year, cutOff.Month, Math.Min(cutOff.Day, DateTime.DaysInMonth(year, cutOff.Month)));
     }
 
     private static bool DataRecordFallsInInclusiveRange(DataRecord dr, DateOnly start, DateOnly end)

@@ -201,7 +201,7 @@ public sealed partial class RecentObservationsCalculator
             PeriodComparisonMode.DailyRange,
             periodOffset,
             note,
-            ComputeMetrics(records, domain, IsFullCalendarYear(startDate, endDate)),
+            ComputeMetrics(records, domain, kind == RecentObservationPeriodKind.Year ? endDate : null),
             seasonPeriod));
     }
 
